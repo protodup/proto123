@@ -38,6 +38,8 @@ fn clean_registry() -> Vec<Pkg> {
             "proto123-model",
             &["proto123-coord", "proto123-value", "proto123-formula"],
         ),
+        pkg("proto123-package", &["proto123-model", "proto123-value", "proto123-coord"]),
+        pkg("proto123-ods", &["proto123-package", "proto123-model", "proto123-formula"]),
         pkg("proto123-engine", &["proto123-model", "proto123-theme"]),
         pkg("proto123-tui", &["proto123-engine", "ratatui"]),
         pkg("proto123-testkit", &["proto123-tui"]),
@@ -138,4 +140,39 @@ fn same_layer_edges_are_allowed() {
     pkgs[3] = pkg("proto123-formula", &["proto123-coord", "proto123-value"]);
     pkgs[4] = pkg("proto123-model", &["proto123-formula", "proto123-coord"]);
     assert_eq!(check(&pkgs), Vec::<String>::new());
+}
+
+#[test]
+fn package_is_l3_and_same_layer_edge_to_ods_passes() {
+    let pkgs = clean_registry();
+    assert_eq!(check(&pkgs), Vec::<String>::new());
+}
+
+#[test]
+fn tooling_may_depend_on_testkit_normally() {
+    let mut pkgs = clean_registry();
+    pkgs.push(pkg("xtask", &["proto123-testkit"]));
+    assert_eq!(check(&pkgs), Vec::<String>::new());
+}
+
+#[test]
+fn engine_normal_dependency_on_testkit_is_rejected() {
+    let mut pkgs = clean_registry();
+    pkgs[7] = pkg("proto123-engine", &["proto123-model", "proto123-testkit"]);
+    assert!(
+        check(&pkgs)
+            .iter()
+            .any(|m| m.contains("proto123-engine") && m.contains("dev-dependency"))
+    );
+}
+
+#[test]
+fn ods_depending_upward_on_engine_is_rejected() {
+    let mut pkgs = clean_registry();
+    pkgs.push(pkg("proto123-ods", &["proto123-engine"]));
+    assert!(
+        check(&pkgs)
+            .iter()
+            .any(|m| m.contains("proto123-ods") && m.contains("proto123-engine"))
+    );
 }

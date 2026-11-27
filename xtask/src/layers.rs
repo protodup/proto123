@@ -39,6 +39,7 @@ pub const LAYERS: &[(&str, Layer)] = &[
     ("proto123-formula", Layer::Numbered(1)),
     ("proto123-calc", Layer::Numbered(2)),
     ("proto123-ops", Layer::Numbered(2)),
+    ("proto123-package", Layer::Numbered(3)),
     ("proto123-ods", Layer::Numbered(3)),
     ("proto123-xlsx", Layer::Numbered(3)),
     ("proto123-csv", Layer::Numbered(3)),
@@ -117,10 +118,13 @@ pub fn check(pkgs: &[Pkg]) -> Vec<String> {
                     continue;
                 };
                 if dep_layer == Layer::Support {
-                    out.push(format!(
-                        "proto123-testkit must be a dev-dependency only, but {} depends on it normally",
-                        pkg.name
-                    ));
+                    // Support may be a normal dependency of Tooling only (plan Complexity Tracking).
+                    if layer != Layer::Tooling {
+                        out.push(format!(
+                            "proto123-testkit must be a dev-dependency only, but {} depends on it normally",
+                            pkg.name
+                        ));
+                    }
                 } else if dep_layer == Layer::Tooling {
                     out.push(format!(
                         "{} depends on xtask (Tooling); tooling must not be a dependency",

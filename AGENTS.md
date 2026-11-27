@@ -118,6 +118,7 @@ Layer boundaries are strictly unidirectional (higher layers may depend on lower 
   - `crates/proto123-calc` — Dependency graph (DAG), circular-reference detection, incremental recalculation.
   - `crates/proto123-ops` — Atomic spreadsheet mutations (edit, range copy/move, insert/delete row/col, undo/redo deltas).
 - **L3 — File Formats & ODF Codecs:**
+  - `crates/proto123-package` — ZIP container, read limits, and guarded XML reader shared by the L3 codecs.
   - `crates/proto123-ods` — 100% ODF 1.3 / ISO 26300 `.ods` reader & writer (`mimetype` STORED first, `content.xml`, `styles.xml`, `meta.xml`, `META-INF/manifest.xml`, OpenFormula round-trip).
   - `crates/proto123-xlsx` — `.xlsx` import only (values, types, sheets, formulas translated to the canonical AST); never written.
   - `crates/proto123-csv` — RFC 4180 CSV/TSV import only (clipboard TSV text is handled in the engine, not written as files).
@@ -131,6 +132,7 @@ Layer boundaries are strictly unidirectional (higher layers may depend on lower 
   - `apps/proto123-cli` — Headless CLI for `.ods` inspection, batch recalculation, conversion of `.xlsx`/`.csv` to `.ods`, and automated testing without a browser or terminal UI.
 - **Support & Tooling:**
   - `crates/proto123-testkit` — Shared test builders, ODF package structural validators, hostile-input generators.
+    Support may be a normal dependency of Tooling only; every other layer uses it as a dev-dependency.
   - `xtask/` — Repository automation and architectural invariant checks.
 
 ### Checks for Modified Crates

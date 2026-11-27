@@ -699,6 +699,17 @@ name = "proto123-coord"
 version = "0.1.0"
 
 [[package]]
+name = "proto123-csv"
+version = "0.1.0"
+dependencies = [
+ "proto123-coord",
+ "proto123-formula",
+ "proto123-model",
+ "proto123-package",
+ "proto123-value",
+]
+
+[[package]]
 name = "proto123-engine"
 version = "0.1.0"
 dependencies = [
@@ -731,6 +742,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "proto123-ods"
+version = "0.1.0"
+dependencies = [
+ "proto123-coord",
+ "proto123-formula",
+ "proto123-model",
+ "proto123-package",
+ "proto123-value",
+]
+
+[[package]]
 name = "proto123-ops"
 version = "0.1.0"
 dependencies = [
@@ -739,6 +761,18 @@ dependencies = [
  "proto123-formula",
  "proto123-model",
  "proto123-value",
+]
+
+[[package]]
+name = "proto123-package"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "miniz_oxide",
+ "proto123-coord",
+ "proto123-model",
+ "proto123-value",
+ "quick-xml",
 ]
 
 [[package]]
@@ -800,6 +834,26 @@ dependencies = [
  "ratatui",
  "ratzilla",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "proto123-xlsx"
+version = "0.1.0"
+dependencies = [
+ "proto123-coord",
+ "proto123-formula",
+ "proto123-model",
+ "proto123-package",
+ "proto123-value",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
