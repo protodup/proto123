@@ -41,5 +41,5 @@ As in Spec 001, then `session.start(StartupConfig { push_configured, startup_sou
 
 ## Quit
 
-- `Ctrl+Q` in `READY` dispatches `app.quit`. With no unsaved changes it queues `Effect::Quit`. With unsaved changes it opens `Confirm(Quit)`, with `[No]` as the default (FR-061).
+- `Ctrl+Q` in `READY` and `/File Quit` dispatch `app.quit`. With no unsaved changes it queues `Effect::Quit`. With unsaved changes it opens `Confirm(Quit)`, with `[No]` as the default (FR-061).
 - Exit, the terminal guard, and the exit codes are unchanged from Spec 001. A worker still running at exit is abandoned: its thread is detached, and the process exit ends it.

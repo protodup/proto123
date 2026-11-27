@@ -24,14 +24,14 @@ Extends [Spec 001's command contract](../../001-foundational-mvp/contracts/comma
 | `file.newWorkbook` | confirm when **unsaved** (changed condition, FR-015) | clears history | – | `/File New` | click menu |
 | `file.open` | web: picker; native: `Text(OpenPath)` | clears history on success | `Ctrl+O` | `/File Open` | click menu |
 | `file.loadUrl` | `Text(Url)` prefilled `https://` (web: empty) | clears history on success | – | `/File Load URL` | click menu |
-| `file.save` | `Text(SavePath)` prefilled with `proposed_ods_name()` | – (clears unsaved on success) | `Ctrl+S` | `/File Save` | click menu |
-| `file.pushServer` | – | – (clears unsaved on success) | – | `/File Push Server` | click menu |
-| `app.quit` | native only; confirm when unsaved (FR-061) | – | `Ctrl+Q` | – | – |
+| `file.save` | `Text(SavePath)` prefilled with `proposed_ods_name()` | – (clears unsaved on success unless a step was applied after the bytes were captured) | `Ctrl+S` | `/File Save` | click menu |
+| `file.pushServer` | – | – (clears unsaved on success unless a step was applied after the bytes were captured) | – | `/File Push Server` | click menu |
+| `app.quit` | native only; confirm when unsaved (FR-061) | – | `Ctrl+Q` | `/File Quit` (native only) | click menu |
 
 - Open, Load URL, and New show `Confirm(Discard(…))` when `unsaved` is set; `[No]` is focused and is the default (FR-015).
-- Save: `.ods` is appended when missing (case-insensitive check). An empty name keeps the prompt open with `diag.fileName.empty`. Native: `WriteFile { overwrite: resolved == source }`; an `exists` failure opens `Confirm(Overwrite)` with `[No]` as default (FR-017, US1 scenario 4).
+- Save: `.ods` is appended when missing (case-insensitive check). An empty name keeps the prompt open with `diag.fileName.empty`. Native: `WriteFile { path, source: Document.source, overwrite: false }`; the host skips the exists check when the resolved path equals `source` (host-io §2). An `exists` failure opens `Confirm(Overwrite)` with `[No]` as default (FR-017, US1 scenario 4).
 - Push Server: not configured → `status.pushNotConfigured`; a load or push already pending → `status.ioBusy` (FR-039, US4 scenario 6).
-- `app.quit` on the web is not mapped, so `Ctrl+Q` is not consumed and the browser keeps its own behavior. `Ctrl+Q` has no `/` menu path: it is a plain control character every terminal reports (Spec 001 native-cli contract).
+- `app.quit` on the web is not mapped, so `Ctrl+Q` is not consumed and the browser keeps its own behavior, and the web `File` menu has no `Quit` entry. On native, `/File Quit` (`Q`) is the last `File` entry, so Quit is reachable by mouse (AGENTS rule 22) as well as by `Ctrl+Q`.
 - Spec 001 handled `Ctrl+Q` inside `proto123-term` and quit only from `READY`. It is now the registered `app.quit`. The `InputMapper` still maps `Ctrl+Q` only in `READY`, so the scope is unchanged.
 
 ## I/O results and startup (no menu entry; dispatched by hosts)
@@ -64,6 +64,7 @@ File       (F)  → New          (N)  file.newWorkbook
                   Load URL     (L)  file.loadUrl
                   Save         (S)  file.save
                   Push Server  (P)  file.pushServer
+                  Quit         (Q)  app.quit          (native only)
 Edit       (E)  → Undo         (U)  edit.undo
                   Redo         (R)  edit.redo
 Range      (R)  → Erase        (E)  range.erase

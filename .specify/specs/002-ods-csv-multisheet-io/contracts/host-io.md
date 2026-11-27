@@ -56,7 +56,7 @@ Hosts send codes, never raw OS or library messages. The only free text that reac
 - **Format and name**: detection (R18), the document name (base name of `name`, or the last URL path segment, percent-decoded, without its extension), the CSV sheet name (the same base name, or `Sheet1` when empty), and the proposed save name.
 - **URL policy** (web): resolve against `page_url`, allow `http`/`https` only, compare origins, and refuse cross-origin URLs unless `allow_cross_origin` (FR-036). A refused startup URL never queues `Fetch`, and the status says cross-origin loading is not allowed by this site (US4 scenario 3).
 - **Startup** (FR-037): web uses the `file` query parameter of `page_url`, else `initial_file`; native uses `startup_source` (`http://` or `https://` → `Fetch`, else `ReadFile`). A startup failure leaves the empty workbook and shows the reason.
-- **Busy rule** (FR-039): while `pending` is set, `file.open`, `file.loadUrl`, `file.pushServer`, `file.save` (native), and `file.newWorkbook` are refused with `status.ioBusy`. Editing stays available. A web save is never pending.
+- **Busy rule** (FR-039): while `pending` is set, `file.open`, `file.loadUrl`, `file.pushServer`, `file.save` (native), and `file.newWorkbook` are refused with `status.ioBusy`. While a `Fetch` or `ReadFile` is pending, every mutating command (entry commit, Range commands, sheet add and rename, undo, redo) is also refused with `status.ioBusy`; navigation, selection, menus, and `Esc` (which cancels a fetch) stay available. While a `Push` or `WriteFile` is pending, editing stays available, and success clears `unsaved` only if `Document.revision` did not change after the bytes were captured. A web save is never pending.
 
 ## 6. `FakeHost` (testkit)
 

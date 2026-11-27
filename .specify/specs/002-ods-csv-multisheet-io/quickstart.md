@@ -4,7 +4,7 @@ A run guide that proves the slice works end to end. Contracts: [commands](contra
 
 ## Prerequisites
 
-The same as [Spec 001](../001-foundational-mvp/quickstart.md) (pinned toolchain, Trunk 0.22.2, Docker for the container check), plus a C compiler for the native target (`ring`, research R6): `build-essential` on Linux, the Xcode command-line tools on macOS, MSVC on Windows. Optional for the manual checks: an independent ODF-compliant office suite.
+The same as [Spec 001](../001-foundational-mvp/quickstart.md) (pinned toolchain, Trunk 0.22.2, Docker for the container check), plus a C compiler for the native target (`ring`, research R6): `build-essential` on Linux, the Xcode command-line tools on macOS, MSVC on Windows. Required for the release check (SC-002), optional otherwise: an independent ODF-compliant office suite.
 
 ## 1. Guardrails
 

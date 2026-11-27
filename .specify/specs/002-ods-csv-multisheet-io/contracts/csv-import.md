@@ -4,7 +4,7 @@ RFC 4180 with the relaxations below. CSV and TSV are never written (research R1,
 
 ## 1. Input
 
-- Delimiter: tab when the source name ends in `.tsv` or `.tab` (ignoring case), else comma (FR-032). Content detection runs first, so a ZIP or compound file never reaches this reader.
+- Delimiter: tab when the source name ends in `.tsv` or `.tab` (ignoring case), else comma (FR-032). Content detection runs first, so a ZIP, a compound file, or a non-package file named as a package (research R18) never reaches this reader.
 - Encoding: UTF-8. A leading `EF BB BF` is skipped. Invalid UTF-8 → `CsvError { line, InvalidUtf8 }`, with the line where the first bad byte is.
 - Line ends: `\n` or `\r\n`. A lone `\r` is data. A final line end is optional. An empty input is one empty sheet.
 - Quoting: a field that starts with `"` runs to the next `"` that is not doubled. Delimiters and line ends inside it are data. Characters after the closing quote and before the next delimiter or line end are appended as written (a relaxation, for files that put text after a quote). End of input inside a quote → `UnterminatedQuote` with the line where the field began.

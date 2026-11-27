@@ -78,7 +78,7 @@ BinOp = Add | Sub | Mul | Div | Pow | Concat | Eq | Ne | Lt | Le | Gt | Ge
 - `%` → `/100`; `&` → text forms (numbers via `format_full`, `TRUE`/`FALSE`, Empty → `""`), length checked before building; comparisons → `Bool` (numbers by value, text ignoring case, Empty as `0` or `""`, mixed types Number < Text < Boolean); errors propagate left to right; unknown function → `#NAME?`; missing sheet → `#REF!`.
 
 ### ProtectedFormula (new)
-`{ source: String }` — the original `table:formula` attribute value, verbatim (for example `of:=[.A1]~[.B1]`). Shows `#NAME?`; the formula bar shows `=` + the text after the first `:=` (or the whole value if there is none); it is written back byte-for-byte (FR-054). It is never shifted, remapped, or renamed.
+`{ source: String }` — the original `table:formula` attribute value, verbatim (for example `of:=[.A1]~[.B1]`). It always starts with `of:`, and its body is OpenFormula that uses a construct outside the language (`OfError::Unsupported`); other formulas never become protected (FR-054, ods-mapping §3 rule 6). Shows `#NAME?`; the formula bar shows `=` + the text after the first `:=` (or the whole value if there is none); it is written back byte-for-byte (FR-054). It is never shifted, remapped, or renamed.
 
 ---
 
@@ -182,7 +182,7 @@ SheetChange = Add { id, index, name } | Rename { id, old: String, new: String }
 - `read_csv(&[u8], Delimiter, sheet_name, &ReadLimits) -> Result<Loaded, CsvError>`; `CsvError { line: u32, kind: CsvErrorKind }`, where `CsvErrorKind = UnterminatedQuote | InvalidUtf8 | TooManyRows | TooManyColumns | TextTooLong | TooManyCells | InputTooLarge`.
 
 ### Loaded (the success half of the spec's "Load Report")
-`{ workbook: Workbook, report: LoadReport }`, where `LoadReport { left_out: BTreeSet<LeftOut>, protected_formulas: u32, formulas_as_values: u32, unparsed_csv_formulas: u32 }` and `LeftOut` is the R19 list. Order is fixed, so the warning text is deterministic.
+`{ workbook: Workbook, report: LoadReport }`, where `LoadReport { left_out: BTreeSet<LeftOut>, protected_formulas: u32, formulas_as_values: u32, unparsed_csv_formulas: u32 }` and `LeftOut` is the R19 list. `formulas_as_values` counts `.xlsx` formulas that cannot be translated and `.ods` formulas that are not valid OpenFormula (ods-mapping §3 rule 6). Order is fixed, so the warning text is deterministic.
 
 ---
 
@@ -195,6 +195,7 @@ SheetChange = Add { id, index, name } | Rename { id, old: String, new: String }
 | `source` | `Source = None \| Path(String) \| Picked(String) \| Url(String)` | `Path` is the host-resolved absolute path (native) |
 | `format` | `SourceFormat = New \| Ods \| Xlsx \| Csv \| Tsv` | |
 | `unsaved` | `bool` | FR-015 |
+| `revision` | `u64` | incremented on every applied undoable step; `WriteFile` and `Push` capture it with their bytes (FR-015) |
 
 `proposed_ods_name()` = `name + ".ods"` (FR-017, FR-059).
 
@@ -244,7 +245,8 @@ Adds `SheetTab(usize)`, `AddSheet`, `TabMarker(EdgeDir::Left | EdgeDir::Right)`.
 
 ### Unsaved flag (FR-015, FR-061)
 ```
-unsaved := false   on new workbook, successful open/load, successful native save, web save hand-off, successful push
+unsaved := false   on new workbook, successful open/load, web save hand-off
+unsaved := (revision != captured)   on successful native save or push (captured = revision when the bytes were built)
 unsaved := true    on every applied undoable step (commit, erase, copy, move, add sheet, rename sheet, undo, redo)
 ```
 Switching sheets, theme changes, and failed I/O never change it. Each transition queues `Intent::UnsavedChanged(bool)` (web: leave-page prompt).
@@ -261,14 +263,16 @@ Pending ──io.loaded(token, bytes)──► decode ──ok──► replace 
 Pending ──io.failed──► status reason (unchanged)        Pending ──Esc (Fetch)──► cancelled; late result ignored
 ```
 
+While a `Fetch` or `ReadFile` is pending, mutating commands are refused with `status.ioBusy`; navigation, menus, and `Esc` stay available (FR-039).
+
 ### Save (native)
 ```
-Save ──► DIALOG Text(SavePath, prefilled) ──Enter──► WriteFile{overwrite: path == source}
-WriteFile ──io.written──► unsaved=false, source=path, name=base, format=Ods
+Save ──► DIALOG Text(SavePath, prefilled) ──Enter──► WriteFile{path, source, overwrite: false}   (host skips the exists check when resolved == source)
+WriteFile ──io.written──► unsaved=(revision != captured), source=path, name=base, format=Ods
           ──io.failed(exists)──► DIALOG Confirm(Overwrite) ──Yes──► WriteFile{overwrite: true}
           ──io.failed(other)──► status; unchanged
 ```
 Web Save: `Text(SavePath)` → `Effect::Download` at drain → unsaved=false.
 
 ### Push
-`Push Server` → not configured: status only | pending: refused | else `Effect::Push(token, name, bytes)` → `io.pushed(ok | error message)`.
+`Push Server` → not configured: status only | pending: refused | else `Effect::Push(token, name, bytes)` → `io.pushed(ok | error message)`. `io.pushed(Ok)` clears `unsaved` only if no step was applied after the bytes were captured.
