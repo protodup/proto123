@@ -22,5 +22,8 @@ pub use menu::MenuState;
 pub use menu_catalog::{CATALOG, MenuKind, MenuNode};
 pub use point::{PointState, is_point_eligible};
 pub use prompt::{Prompt, RangePromptKind};
-pub use session::{EditState, Mode, Outcome, Redraw, Session, Status, StatusKind, Viewport};
-pub use strings::{StringKey, text};
+pub use session::{
+    DETAIL_MAX_CHARS, EditState, Mode, Outcome, Redraw, Session, Status, StatusArgs, StatusKind,
+    Viewport,
+};
+pub use strings::{StringKey, fill, text};

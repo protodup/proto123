@@ -1,7 +1,7 @@
 //! Dialog prompts (`DIALOG` mode): Copy/Move range prompts and File New confirmation.
 
 use crate::command::{CaretKey, PromptButton};
-use crate::session::{Mode, Session, Status, StatusKind, Viewport};
+use crate::session::{Mode, Session, Status, StatusArgs, StatusKind, Viewport};
 use crate::strings::StringKey;
 use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, RefAddr};
@@ -403,7 +403,7 @@ impl Session {
                 let Some(src) = parse_range_or_cell(&text) else {
                     self.set_status(Status {
                         key: StringKey::DiagInvalidRange,
-                        pos: None,
+                        args: StatusArgs::default(),
                         hint: None,
                         kind: StatusKind::Error,
                     });
@@ -429,7 +429,7 @@ impl Session {
                 let Some(dest) = parse_range_or_cell(&text) else {
                     self.set_status(Status {
                         key: StringKey::DiagInvalidRange,
-                        pos: None,
+                        args: StatusArgs::default(),
                         hint: None,
                         kind: StatusKind::Error,
                     });
@@ -447,7 +447,7 @@ impl Session {
                     if end_c > MAX_COL || end_r > MAX_ROW {
                         self.set_status(Status {
                             key: StringKey::DiagMoveOutOfGrid,
-                            pos: None,
+                            args: StatusArgs::default(),
                             hint: None,
                             kind: StatusKind::Error,
                         });

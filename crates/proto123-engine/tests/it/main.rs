@@ -14,3 +14,5 @@ mod menu_flow;
 mod nav;
 #[cfg(test)]
 mod range;
+#[cfg(test)]
+mod status;

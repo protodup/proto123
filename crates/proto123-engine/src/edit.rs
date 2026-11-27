@@ -3,7 +3,7 @@
 
 use crate::command::{CaretKey, Then};
 use crate::entry::classify_entry;
-use crate::session::{EditState, Mode, Session, Status, StatusKind};
+use crate::session::{EditState, Mode, Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
 use proto123_coord::CellAddr;
 use proto123_ops::Op;
@@ -159,7 +159,10 @@ impl Session {
                 let hint = e.quote_hint.then_some(StringKey::DiagUseQuoteForText);
                 self.set_status(Status {
                     key: StringKey::DiagSyntax,
-                    pos: Some(e.pos),
+                    args: StatusArgs {
+                        count: Some(e.pos + 1),
+                        ..StatusArgs::default()
+                    },
                     hint,
                     kind: StatusKind::Error,
                 });

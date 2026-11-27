@@ -1,7 +1,32 @@
 //! The central English string catalog (FR-027). Every user-visible string the engine
 //! produces is a key here; `text` is the only place literals live.
 
-/// Keys for user-visible text. Templates use `{pos}`, `{cols}`, and `{rows}` placeholders.
+/// Fills every `{name}` placeholder of `template` whose value is present in `args` (research
+/// R25). Absent values leave their placeholder as written, so a missing argument is visible in
+/// the output rather than silently blank.
+pub fn fill(template: &str, args: &crate::session::StatusArgs) -> String {
+    let mut out = template.to_owned();
+    let mut put = |name: &str, value: Option<String>| {
+        if let Some(value) = value {
+            out = out.replace(&format!("{{{name}}}"), &value);
+        }
+    };
+    put("name", args.name.clone());
+    put("sheet", args.sheet.clone());
+    put("count", args.count.map(|n| n.to_string()));
+    put("total", args.total.map(|n| n.to_string()));
+    put("limit", args.limit.map(|n| n.to_string()));
+    put("line", args.line.map(|n| n.to_string()));
+    if !args.kinds.is_empty() {
+        let joined: Vec<&str> = args.kinds.iter().map(|k| text(*k)).collect();
+        put("kinds", Some(joined.join(", ")));
+    }
+    put("code", args.code.map(str::to_owned));
+    put("detail", args.detail.clone());
+    out
+}
+
+/// Keys for user-visible text. Templates use `{…}` placeholders filled from `StatusArgs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StringKey {
     BadgeReady,
@@ -70,7 +95,7 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::BadgeMenu => "MENU",
         StringKey::BadgeDialog => "DIALOG",
         StringKey::DiagSyntax => {
-            "Formula syntax error at character {pos}; the entry was not stored"
+            "Formula syntax error at character {count}; the entry was not stored"
         }
         StringKey::DiagUseQuoteForText => {
             "To store text that starts with a digit, begin it with an apostrophe (')"

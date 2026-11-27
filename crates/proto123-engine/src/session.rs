@@ -5,7 +5,7 @@ use crate::command::Command;
 use crate::menu::MenuState;
 use crate::point::PointState;
 use crate::prompt::Prompt;
-use crate::strings::{StringKey, text};
+use crate::strings::{StringKey, fill, text};
 use proto123_calc::{CalcBook, FIRST_SHEET};
 use proto123_coord::{CellAddr, CellRange, SheetId};
 use proto123_ops::UndoStack;
@@ -52,21 +52,56 @@ pub enum StatusKind {
     Error,
 }
 
-/// A status-bar message. `pos` fills the `{pos}` placeholder; `hint` is a second line of advice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Values for the `{…}` placeholders of a catalog string (research R25). Each is optional; a
+/// placeholder whose value is absent is left as written.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusArgs {
+    /// A file name, sheet name, or other name Proto123 controls.
+    pub name: Option<String>,
+    pub sheet: Option<String>,
+    pub count: Option<usize>,
+    pub total: Option<usize>,
+    pub limit: Option<usize>,
+    pub line: Option<usize>,
+    /// Shown as catalog text joined with ", ".
+    pub kinds: Vec<StringKey>,
+    /// A typed error code token, never a raw OS or library message (FR-040).
+    pub code: Option<&'static str>,
+    /// Free text, cut to `DETAIL_MAX_CHARS` with control characters removed.
+    pub detail: Option<String>,
+}
+
+/// Longest `detail` shown in a status message, in code points (research R25).
+pub const DETAIL_MAX_CHARS: usize = 200;
+
+impl StatusArgs {
+    /// Arguments carrying only `detail`, sanitised: control characters dropped, then cut to
+    /// `DETAIL_MAX_CHARS`.
+    pub fn with_detail(raw: &str) -> Self {
+        let clean: String = raw
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(DETAIL_MAX_CHARS)
+            .collect();
+        Self {
+            detail: Some(clean),
+            ..Self::default()
+        }
+    }
+}
+
+/// A status-bar message. `args` fills the `{…}` placeholders; `hint` is a second line of advice.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub key: StringKey,
-    pub pos: Option<usize>,
+    pub args: StatusArgs,
     pub hint: Option<StringKey>,
     pub kind: StatusKind,
 }
 
 impl Status {
     pub fn message(&self) -> String {
-        let mut out = match self.pos {
-            Some(p) => text(self.key).replace("{pos}", &(p + 1).to_string()),
-            None => text(self.key).to_owned(),
-        };
+        let mut out = fill(text(self.key), &self.args);
         if let Some(hint) = self.hint {
             out.push(' ');
             out.push_str(text(hint));
@@ -226,7 +261,7 @@ impl Session {
             self.menu.clone(),
             self.root_hover,
             self.prompt.clone(),
-            self.status,
+            self.status.clone(),
         );
         let before_announce = (
             self.mode,
@@ -263,7 +298,7 @@ impl Session {
                 if metrics_mismatch {
                     self.set_status(Status {
                         key: StringKey::DiagFontMetricsMismatch,
-                        pos: None,
+                        args: StatusArgs::default(),
                         hint: None,
                         kind: StatusKind::Error,
                     });
@@ -322,7 +357,7 @@ impl Session {
             self.menu.clone(),
             self.root_hover,
             self.prompt.clone(),
-            self.status,
+            self.status.clone(),
         );
         let after_announce = (
             self.mode,

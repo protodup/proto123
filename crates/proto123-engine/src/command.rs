@@ -274,7 +274,7 @@ pub enum PromptButton {
 }
 
 /// A command with its parameters.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
     NavMoveRelative {
         dcol: i64,

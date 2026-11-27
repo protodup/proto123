@@ -1,6 +1,6 @@
 //! Atomic operation application, range erase, and Undo/Redo (FR-018).
 
-use crate::session::{Session, Status, StatusKind};
+use crate::session::{Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
 use proto123_ops::Op;
 
@@ -33,7 +33,7 @@ impl Session {
         let Some(delta) = self.undo_mut().undo() else {
             self.set_status(Status {
                 key: StringKey::StatusNothingToUndo,
-                pos: None,
+                args: StatusArgs::default(),
                 hint: None,
                 kind: StatusKind::Info,
             });
@@ -50,7 +50,7 @@ impl Session {
         let Some(delta) = self.undo_mut().redo() else {
             self.set_status(Status {
                 key: StringKey::StatusNothingToRedo,
-                pos: None,
+                args: StatusArgs::default(),
                 hint: None,
                 kind: StatusKind::Info,
             });

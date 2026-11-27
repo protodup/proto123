@@ -1,6 +1,6 @@
 use crate::common::{addr, session, type_keys};
 use proto123_calc::FIRST_SHEET;
-use proto123_engine::{Command, Mode, Status, StatusKind, StringKey, Then, text};
+use proto123_engine::{Command, Mode, Status, StatusArgs, StatusKind, StringKey, Then, text};
 use proto123_value::Value;
 
 #[test]
@@ -10,7 +10,7 @@ fn unparsable_commit_stays_in_edit_with_caret_at_the_problem() {
     s.dispatch(Command::CellCommitEdit(Then::Move { dcol: 0, drow: 1 }));
     assert_eq!(s.mode(), Mode::Value);
     assert_eq!(s.active(), addr("A1"));
-    let status = s.status().copied().expect("diagnostic shown");
+    let status = s.status().cloned().expect("diagnostic shown");
     assert_eq!(status.key, StringKey::DiagSyntax);
     assert_eq!(status.kind, StatusKind::Error);
     assert_eq!(status.hint, Some(StringKey::DiagUseQuoteForText));
@@ -53,7 +53,10 @@ fn escape_abandons_a_bad_entry() {
 fn status_message_fills_the_position() {
     let st = Status {
         key: StringKey::DiagSyntax,
-        pos: Some(3),
+        args: StatusArgs {
+            count: Some(4),
+            ..StatusArgs::default()
+        },
         hint: None,
         kind: StatusKind::Error,
     };
