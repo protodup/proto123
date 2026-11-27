@@ -38,7 +38,8 @@ pub fn start(parent_id: &str, css_w: u32, css_h: u32, dpr: f64,
              page_href: &str, initial_file: Option<String>,
              allow_cross_origin: bool, has_push: bool, now_ms: f64) -> Result<Reply, JsValue>;
 pub fn on_key(key: &str, shift: bool, ctrl: bool, alt: bool, meta: bool, t_ms: f64, now_ms: f64) -> Result<Reply, JsValue>;
-pub fn on_pointer(kind: u8, x: f64, y: f64, button: i16, buttons: u16, mods: u8, t_ms: f64, now_ms: f64) -> Result<Reply, JsValue>;
+#[wasm_bindgen] pub struct PointerInput;   // new(kind: u8, x, y: f64, button: i16, buttons: u16, mods: u8, t_ms: f64); kind 0 down, 1 move, 2 up, 3 leave
+pub fn on_pointer(input: &PointerInput, now_ms: f64) -> Result<Reply, JsValue>;   // grouped to stay within the 7-argument limit
 pub fn on_wheel(dx: f64, dy: f64, mods: u8, t_ms: f64, now_ms: f64) -> Result<Reply, JsValue>;
 pub fn on_resize(css_w: u32, css_h: u32, dpr: f64, t_ms: f64, now_ms: f64) -> Result<Reply, JsValue>;
 

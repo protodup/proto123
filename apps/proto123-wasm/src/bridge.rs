@@ -2,8 +2,9 @@
 //! arrives as raw primitives from `web/host.js` and is interpreted by the shared core.
 
 use crate::translate;
-use proto123_engine::{Command, HostKind, Redraw, Session};
+use proto123_engine::{Command, Effect, FetchMode, HostKind, Redraw, Session, UtcMillis};
 use proto123_theme::high_contrast;
+use proto123_tui::RawEvent;
 use proto123_tui::{CellMetrics, InputMapper, LayoutMap, RawKind, render};
 use ratatui::Terminal;
 use ratzilla::backend::canvas::{CanvasBackend, CanvasBackendOptions};
@@ -90,22 +91,152 @@ fn draw(app: &mut App, full: bool) -> Result<(), JsValue> {
     Ok(())
 }
 
-fn apply_raw(app: &mut App, event: proto123_tui::RawEvent) -> Result<Option<String>, JsValue> {
+/// The result of one event export (contracts/wasm-bridge.md §2). `consumed` tells the host whether
+/// to call `preventDefault` on a key (FR-042). `effects` are drained with the host clock.
+#[wasm_bindgen]
+pub struct Reply {
+    announce: Option<String>,
+    consumed: bool,
+    effects: Vec<WebEffect>,
+}
+
+#[wasm_bindgen]
+impl Reply {
+    pub fn announce(&self) -> Option<String> {
+        self.announce.clone()
+    }
+
+    pub fn consumed(&self) -> bool {
+        self.consumed
+    }
+
+    pub fn effects(&self) -> Vec<WebEffect> {
+        self.effects.clone()
+    }
+}
+
+impl Reply {
+    fn none() -> Self {
+        Self {
+            announce: None,
+            consumed: false,
+            effects: Vec::new(),
+        }
+    }
+}
+
+/// One effect the core asks the page to run. Getters a kind does not carry return `0`, `false`,
+/// or `undefined`.
+#[wasm_bindgen]
+#[derive(Clone)]
+pub struct WebEffect {
+    inner: Effect,
+}
+
+#[wasm_bindgen]
+impl WebEffect {
+    pub fn kind(&self) -> String {
+        match self.inner {
+            Effect::PickFile { .. } => "pick",
+            Effect::ReadFile { .. } => "readFile",
+            Effect::Fetch { .. } => "fetch",
+            Effect::CancelFetch { .. } => "cancelFetch",
+            Effect::UnsavedChanged(_) => "unsaved",
+        }
+        .to_owned()
+    }
+
+    pub fn token(&self) -> f64 {
+        match self.inner {
+            Effect::PickFile { token, .. }
+            | Effect::ReadFile { token, .. }
+            | Effect::Fetch { token, .. }
+            | Effect::CancelFetch { token } => token as f64,
+            Effect::UnsavedChanged(_) => 0.0,
+        }
+    }
+
+    pub fn url(&self) -> Option<String> {
+        match &self.inner {
+            Effect::Fetch { url, .. } => Some(url.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn mode(&self) -> Option<String> {
+        match self.inner {
+            Effect::Fetch {
+                mode: FetchMode::SameOrigin,
+                ..
+            } => Some("same-origin".to_owned()),
+            Effect::Fetch {
+                mode: FetchMode::Cors,
+                ..
+            } => Some("cors".to_owned()),
+            _ => None,
+        }
+    }
+
+    pub fn accept(&self) -> Option<String> {
+        match self.inner {
+            Effect::PickFile { accept, .. } => Some(accept.to_owned()),
+            _ => None,
+        }
+    }
+
+    pub fn max_bytes(&self) -> f64 {
+        match self.inner {
+            Effect::PickFile { max_bytes, .. }
+            | Effect::ReadFile { max_bytes, .. }
+            | Effect::Fetch { max_bytes, .. } => max_bytes as f64,
+            _ => 0.0,
+        }
+    }
+
+    pub fn flag(&self) -> bool {
+        matches!(self.inner, Effect::UnsavedChanged(true))
+    }
+}
+
+/// Runs a batch of commands, redraws, and drains the effects the batch queued (host-io §1).
+fn finish(
+    app: &mut App,
+    commands: Vec<Command>,
+    consumed: bool,
+    now: UtcMillis,
+) -> Result<Reply, JsValue> {
     let mut redraw = Redraw::None;
     let mut announce = None;
-    for command in app.mapper.map(event, &app.layout, &app.session) {
+    for command in commands {
         let out = app.session.dispatch(command);
         redraw = combine(redraw, out.redraw);
         if out.announce.is_some() {
             announce = out.announce;
         }
     }
+    let effects = app
+        .session
+        .take_effects(now)
+        .into_iter()
+        .map(|inner| WebEffect { inner })
+        .collect();
     match redraw {
         Redraw::None => {}
         Redraw::Regions => draw(app, false)?,
         Redraw::Full => draw(app, true)?,
     }
-    Ok(announce)
+    Ok(Reply {
+        announce,
+        consumed,
+        effects,
+    })
+}
+
+/// Maps one raw event. The event is consumed when the mapper produced at least one command.
+fn apply_raw(app: &mut App, event: RawEvent, now: UtcMillis) -> Result<Reply, JsValue> {
+    let commands = app.mapper.map(event, &app.layout, &app.session);
+    let consumed = !commands.is_empty();
+    finish(app, commands, consumed, now)
 }
 
 fn apply_resize(
@@ -114,44 +245,41 @@ fn apply_resize(
     css_h: u32,
     mismatch: bool,
     t_ms: u64,
-) -> Result<Option<String>, JsValue> {
+    now: UtcMillis,
+) -> Result<Reply, JsValue> {
     let raw =
         translate::resize_with_metrics(&app.metrics, f64::from(css_w), f64::from(css_h), t_ms);
     if let RawKind::Resize { cols, rows } = raw.kind {
         app.grid_cells = (cols, rows);
     }
-    if mismatch {
-        let mut cmds = app.mapper.map(raw, &app.layout, &app.session);
-        let mut redraw = Redraw::None;
-        let mut announce = None;
-        for cmd in cmds.drain(..) {
-            let mapped = match cmd {
-                Command::SessionResize { cols, rows } => Command::SessionResizeWithMetrics {
-                    cols,
-                    rows,
-                    metrics_mismatch: true,
-                },
-                other => other,
-            };
-            let out = app.session.dispatch(mapped);
-            redraw = combine(redraw, out.redraw);
-            if out.announce.is_some() {
-                announce = out.announce;
-            }
-        }
-        if redraw == Redraw::Full {
-            draw(app, true)?;
-        } else if redraw == Redraw::Regions {
-            draw(app, false)?;
-        }
-        return Ok(announce);
+    if !mismatch {
+        return apply_raw(app, raw, now);
     }
-    apply_raw(app, raw)
+    let commands = app
+        .mapper
+        .map(raw, &app.layout, &app.session)
+        .into_iter()
+        .map(|cmd| match cmd {
+            Command::SessionResize { cols, rows } => Command::SessionResizeWithMetrics {
+                cols,
+                rows,
+                metrics_mismatch: true,
+            },
+            other => other,
+        })
+        .collect();
+    finish(app, commands, false, now)
 }
 
 /// Starts the app inside `parent_id` at the given CSS size and device pixel ratio.
 #[wasm_bindgen]
-pub fn start(parent_id: &str, css_w: u32, css_h: u32, dpr: f64) -> Result<Option<String>, JsValue> {
+pub fn start(
+    parent_id: &str,
+    css_w: u32,
+    css_h: u32,
+    dpr: f64,
+    now_ms: f64,
+) -> Result<Reply, JsValue> {
     let session = Session::new(high_contrast(), HostKind::Web);
     let theme_metrics = session.theme().metrics;
     let (terminal, metrics, mismatch) =
@@ -167,12 +295,19 @@ pub fn start(parent_id: &str, css_w: u32, css_h: u32, dpr: f64) -> Result<Option
         css_size: (css_w, css_h),
         dpr,
     };
-    let announce = apply_resize(&mut app, css_w, css_h, mismatch, 0)?;
+    let reply = apply_resize(
+        &mut app,
+        css_w,
+        css_h,
+        mismatch,
+        0,
+        UtcMillis(now_ms as u64),
+    )?;
     APP.with(|cell| *cell.borrow_mut() = Some(app));
-    Ok(announce)
+    Ok(reply)
 }
 
-/// Forwards one `keydown` and returns any pending live-region announcement.
+/// Forwards one `keydown`.
 #[wasm_bindgen]
 pub fn on_key(
     key: &str,
@@ -181,35 +316,40 @@ pub fn on_key(
     alt: bool,
     meta: bool,
     t_ms: f64,
-) -> Result<Option<String>, JsValue> {
+    now_ms: f64,
+) -> Result<Reply, JsValue> {
     let Some(raw) = translate::keydown(key, shift, ctrl, alt, meta, t_ms as u64) else {
-        return Ok(None);
+        return Ok(Reply::none());
     };
+    let now = UtcMillis(now_ms as u64);
     APP.with(|cell| match cell.borrow_mut().as_mut() {
-        Some(app) => apply_raw(app, raw),
-        None => Ok(None),
+        Some(app) => apply_raw(app, raw, now),
+        None => Ok(Reply::none()),
     })
 }
 
-/// Forwards a pointer event (`0` down, `1` move, `2` up, `3` leave) in CSS px.
+/// One DOM pointer event, built by the page and passed to `on_pointer`. Grouping the fields keeps
+/// the export within the argument limit. `kind` is `0` down, `1` move, `2` up, `3` leave (CSS px).
 #[wasm_bindgen]
-pub fn on_pointer(
-    kind: u8,
-    x: f64,
-    y: f64,
-    button: i16,
-    buttons: u16,
-    mods: u8,
-    t_ms: f64,
-) -> Result<Option<String>, JsValue> {
-    APP.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        let Some(app) = slot.as_mut() else {
-            return Ok(None);
-        };
-        let (cols, rows) = app.grid_cells;
-        let Some(raw) = translate::pointer(
-            translate::DomPointer {
+pub struct PointerInput {
+    pointer: translate::DomPointer,
+    t_ms: u64,
+}
+
+#[wasm_bindgen]
+impl PointerInput {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        kind: u8,
+        x: f64,
+        y: f64,
+        button: i16,
+        buttons: u16,
+        mods: u8,
+        t_ms: f64,
+    ) -> PointerInput {
+        PointerInput {
+            pointer: translate::DomPointer {
                 kind,
                 x,
                 y,
@@ -217,36 +357,55 @@ pub fn on_pointer(
                 buttons,
                 mods_bits: mods,
             },
-            t_ms as u64,
-            &app.metrics,
-            cols,
-            rows,
-        ) else {
-            return Ok(None);
+            t_ms: t_ms as u64,
+        }
+    }
+}
+
+/// Forwards one pointer event.
+#[wasm_bindgen]
+pub fn on_pointer(input: &PointerInput, now_ms: f64) -> Result<Reply, JsValue> {
+    let now = UtcMillis(now_ms as u64);
+    APP.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let Some(app) = slot.as_mut() else {
+            return Ok(Reply::none());
         };
-        apply_raw(app, raw)
+        let (cols, rows) = app.grid_cells;
+        let Some(raw) = translate::pointer(input.pointer, input.t_ms, &app.metrics, cols, rows)
+        else {
+            return Ok(Reply::none());
+        };
+        apply_raw(app, raw, now)
     })
 }
 
-/// Forwards a wheel event (`dx`, `dy`) and returns any pending announcement.
+/// Forwards a wheel event (`dx`, `dy`).
 #[wasm_bindgen]
-pub fn on_wheel(dx: f64, dy: f64, mods: u8, t_ms: f64) -> Result<Option<String>, JsValue> {
+pub fn on_wheel(dx: f64, dy: f64, mods: u8, t_ms: f64, now_ms: f64) -> Result<Reply, JsValue> {
     let Some(raw) = translate::wheel(dx, dy, mods, t_ms as u64) else {
-        return Ok(None);
+        return Ok(Reply::none());
     };
+    let now = UtcMillis(now_ms as u64);
     APP.with(|cell| match cell.borrow_mut().as_mut() {
-        Some(app) => apply_raw(app, raw),
-        None => Ok(None),
+        Some(app) => apply_raw(app, raw, now),
+        None => Ok(Reply::none()),
     })
 }
 
 /// Forwards a canvas size or device-pixel-ratio change; rebuilds the canvas when it changed.
 #[wasm_bindgen]
-pub fn on_resize(css_w: u32, css_h: u32, dpr: f64, t_ms: f64) -> Result<Option<String>, JsValue> {
+pub fn on_resize(
+    css_w: u32,
+    css_h: u32,
+    dpr: f64,
+    t_ms: f64,
+    now_ms: f64,
+) -> Result<Reply, JsValue> {
     APP.with(|cell| {
         let mut slot = cell.borrow_mut();
         let Some(app) = slot.as_mut() else {
-            return Ok(None);
+            return Ok(Reply::none());
         };
         let mut mismatch = false;
         if app.css_size != (css_w, css_h) || (app.dpr - dpr).abs() > f64::EPSILON {
@@ -259,6 +418,13 @@ pub fn on_resize(css_w: u32, css_h: u32, dpr: f64, t_ms: f64) -> Result<Option<S
             app.dpr = dpr;
             mismatch = mm;
         }
-        apply_resize(app, css_w, css_h, mismatch, t_ms as u64)
+        apply_resize(
+            app,
+            css_w,
+            css_h,
+            mismatch,
+            t_ms as u64,
+            UtcMillis(now_ms as u64),
+        )
     })
 }

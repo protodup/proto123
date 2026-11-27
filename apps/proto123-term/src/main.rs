@@ -4,6 +4,7 @@
 use crossterm::event;
 use proto123_engine::{Command, HostKind, Mode, Redraw, Session};
 use proto123_term::args::{CliAction, USAGE, parse_args};
+use proto123_term::dispatch_batch;
 use proto123_term::guard::TerminalGuard;
 use proto123_term::translate;
 use proto123_theme::{CapabilityProfile, GlyphSet, ThemeId};
@@ -84,10 +85,7 @@ fn event_loop(
         for kind in pending.drain(..) {
             let t_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
             let raw = proto123_tui::RawEvent { t_ms, kind };
-            let mut redraw = Redraw::None;
-            for command in mapper.map(raw, layout, session) {
-                redraw = combine(redraw, session.dispatch(command).redraw);
-            }
+            let mut redraw = dispatch_batch(session, mapper.map(raw, layout, session));
             if matches!(raw.kind, RawKind::Resize { .. }) {
                 redraw = Redraw::Full;
             }
@@ -116,14 +114,6 @@ fn is_quit(raw: &proto123_tui::RawEvent, session: &Session) -> bool {
         raw.kind,
         RawKind::Key { key: Key::Char('q'), mods } if mods.ctrl
     ) && session.mode() == Mode::Ready
-}
-
-fn combine(a: Redraw, b: Redraw) -> Redraw {
-    match (a, b) {
-        (Redraw::Full, _) | (_, Redraw::Full) => Redraw::Full,
-        (Redraw::Regions, _) | (_, Redraw::Regions) => Redraw::Regions,
-        _ => Redraw::None,
-    }
 }
 
 fn draw(

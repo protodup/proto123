@@ -1,6 +1,33 @@
-// Thin host (AGENTS rule 11): initialise WASM, forward raw events, update #live.
+// Thin host (AGENTS rule 11): initialise WASM, forward raw events, run the effects the core
+// asks for, and update the live region. The core decides what each effect means.
 const grid = document.getElementById("grid");
 const live = document.getElementById("live");
+
+// One dispatcher for every effect. Each kind is added with the story that queues it, and an
+// effect with no handler fails loudly rather than being dropped.
+const handlers = {};
+
+function runEffect(effect) {
+  const kind = effect.kind();
+  const handler = handlers[kind];
+  if (!handler) throw new Error(`proto123: no handler for effect "${kind}"`);
+  handler(effect);
+}
+
+// Shows the reply's announcement, runs its effects in order, and reports whether the core consumed
+// the event (FR-042). Frees the wasm objects once read.
+function run(reply) {
+  const announcement = reply.announce();
+  const consumed = reply.consumed();
+  const effects = reply.effects();
+  reply.free();
+  if (announcement) live.textContent = announcement;
+  for (const effect of effects) {
+    runEffect(effect);
+    effect.free();
+  }
+  return consumed;
+}
 
 function gridBox() {
   const r = grid.getBoundingClientRect();
@@ -11,23 +38,21 @@ function modBits(e) {
   return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
 }
 
-function setLive(msg) {
-  if (msg) live.textContent = msg;
-}
-
 window.addEventListener("TrunkApplicationStarted", () => {
   const app = window.wasmBindings;
   const [w, h, dpr] = gridBox();
-  setLive(app.start("grid", w, h, dpr));
+  run(app.start("grid", w, h, dpr, Date.now()));
 
   grid.addEventListener("keydown", (e) => {
-    e.preventDefault();
-    setLive(app.on_key(e.key, e.shiftKey, e.ctrlKey, e.altKey, e.metaKey, e.timeStamp));
+    const consumed = run(app.on_key(e.key, e.shiftKey, e.ctrlKey, e.altKey, e.metaKey, e.timeStamp, Date.now()));
+    if (consumed) e.preventDefault();
   });
 
   const forwardPointer = (kind, e) => {
     const r = grid.getBoundingClientRect();
-    setLive(app.on_pointer(kind, e.clientX - r.left, e.clientY - r.top, e.button, e.buttons, modBits(e), e.timeStamp));
+    const input = new app.PointerInput(kind, e.clientX - r.left, e.clientY - r.top, e.button, e.buttons, modBits(e), e.timeStamp);
+    run(app.on_pointer(input, Date.now()));
+    input.free();
   };
 
   grid.addEventListener("pointerdown", (e) => {
@@ -40,12 +65,12 @@ window.addEventListener("TrunkApplicationStarted", () => {
   grid.addEventListener("pointerleave", (e) => forwardPointer(3, e));
   grid.addEventListener("wheel", (e) => {
     e.preventDefault();
-    setLive(app.on_wheel(e.deltaX, e.deltaY, modBits(e), e.timeStamp));
+    run(app.on_wheel(e.deltaX, e.deltaY, modBits(e), e.timeStamp, Date.now()));
   }, { passive: false });
 
   const resized = () => {
     const [cw, ch, cdpr] = gridBox();
-    setLive(app.on_resize(cw, ch, cdpr, performance.now()));
+    run(app.on_resize(cw, ch, cdpr, performance.now(), Date.now()));
   };
   new ResizeObserver(resized).observe(grid);
   window.addEventListener("resize", resized);

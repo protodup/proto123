@@ -1,8 +1,10 @@
 //! Shared test support: a key-script DSL, the scenario runner that feeds raw events through
 //! `InputMapper` and `Session::dispatch` (the same path both apps use), and the scenario suite.
 
+pub mod fake_host;
 pub mod scenarios;
 
+use crate::fake_host::FakeHost;
 use proto123_coord::CellAddr;
 use proto123_engine::{HostKind, Mode, Session};
 use proto123_theme::high_contrast;
@@ -158,9 +160,15 @@ pub fn core_kinds(script: &str) -> Result<Vec<RawKind>, String> {
     Ok(kinds)
 }
 
-/// Feeds raw events through `InputMapper` and `Session::dispatch` with an explicit theme.
-pub fn replay_with_theme(events: &[RawEvent], theme: proto123_theme::Theme) -> (Session, Snapshot) {
-    let mut session = Session::new(theme, HostKind::Native);
+/// Feeds raw events through `InputMapper`, `Session::dispatch`, and the host's effect handling,
+/// with an explicit theme and host kind.
+pub fn replay_hosted(
+    events: &[RawEvent],
+    theme: proto123_theme::Theme,
+    host_kind: HostKind,
+    host: &mut FakeHost,
+) -> (Session, Snapshot) {
+    let mut session = Session::new(theme, host_kind);
     let mut mapper = InputMapper::new(session.theme().metrics);
     let area = Rect::new(0, 0, 80, 24);
     let mut layout = LayoutMap::default();
@@ -168,11 +176,22 @@ pub fn replay_with_theme(events: &[RawEvent], theme: proto123_theme::Theme) -> (
         for command in mapper.map(*event, &layout, &session) {
             session.dispatch(command);
         }
+        host.run(&mut session);
         let mut buf = Buffer::empty(area);
         layout = render(&session, area, &mut buf);
     }
     let snapshot = snapshot_of(&session);
     (session, snapshot)
+}
+
+/// Feeds raw events through `InputMapper` and `Session::dispatch` with an explicit theme.
+pub fn replay_with_theme(events: &[RawEvent], theme: proto123_theme::Theme) -> (Session, Snapshot) {
+    replay_hosted(
+        events,
+        theme,
+        HostKind::Native,
+        &mut FakeHost::new(scenarios::s002::CLOCK),
+    )
 }
 
 /// Feeds raw events through `InputMapper` and `Session::dispatch` and returns the result.

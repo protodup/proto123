@@ -1,10 +1,16 @@
 //! The web target: scenario keys become DOM-shaped `keydown` and canvas-size primitives,
 //! which go through the same translation the wasm exports use.
 
+use proto123_engine::{HostKind, Session};
 use proto123_testkit::{TargetTranslate, check_target, scenarios};
-use proto123_theme::GridMetrics;
-use proto123_tui::{Button, CellMetrics, Key, Mods, Pos, RawEvent, RawKind};
+use proto123_theme::{GridMetrics, high_contrast};
+use proto123_tui::{
+    Button, CellMetrics, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render,
+};
 use proto123_wasm::translate;
+use proto123_wasm::translate::keydown;
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
 
 /// A DOM event as the host forwards it.
 enum WebEvent {
@@ -194,5 +200,37 @@ fn every_shared_scenario_replays_through_dom_events() {
         if let Err(message) = check_target(&Web, &scenario) {
             panic!("{message}");
         }
+    }
+}
+
+/// Which keys the page consumes (`preventDefault`, contracts/wasm-bridge.md §2): a key is consumed
+/// when the mapper turns it into at least one command. Other keys keep the browser's behavior.
+#[test]
+fn only_keys_the_core_maps_are_consumed() {
+    let session = Session::new(high_contrast(), HostKind::Web);
+    let mut mapper = InputMapper::new(session.theme().metrics);
+    let mut buf = Buffer::empty(Rect::new(0, 0, 80, 24));
+    let layout: LayoutMap = render(&session, Rect::new(0, 0, 80, 24), &mut buf);
+    let mut consumed = |key: &str, ctrl: bool| {
+        let raw = keydown(key, false, ctrl, false, false, 0).expect("a DOM key translates");
+        !mapper.map(raw, &layout, &session).is_empty()
+    };
+
+    for (key, ctrl) in [
+        ("ArrowDown", false),
+        ("Enter", false),
+        ("a", false),
+        ("z", true),
+    ] {
+        assert!(
+            consumed(key, ctrl),
+            "{key:?} (ctrl={ctrl}) must be consumed"
+        );
+    }
+    for (key, ctrl) in [("r", true), ("F5", false), ("q", true)] {
+        assert!(
+            !consumed(key, ctrl),
+            "{key:?} (ctrl={ctrl}) must reach the browser"
+        );
     }
 }

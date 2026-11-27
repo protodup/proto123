@@ -1,6 +1,7 @@
 //! The shared scenario suite. Each entry is replayed through every target's translation.
 
 pub mod nav;
+pub mod s002;
 pub mod us1;
 pub mod us2;
 pub mod us3;
