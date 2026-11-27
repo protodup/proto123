@@ -29,7 +29,8 @@ impl Session {
     /// First printable key in READY: digits and `+ - . ( @ =` start a VALUE entry;
     /// anything else, including `' " ^`, starts a LABEL entry (FR-017).
     pub(crate) fn begin_entry(&mut self, c: char) {
-        if self.mode() != Mode::Ready {
+        // Control characters never enter a cell: they are not legal XML text (ods-mapping §2).
+        if self.mode() != Mode::Ready || c.is_control() {
             return;
         }
         let mode = if c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | '(' | '@' | '=') {
@@ -85,7 +86,7 @@ impl Session {
     }
 
     pub(crate) fn edit_input(&mut self, c: char) {
-        if !self.is_editing() {
+        if !self.is_editing() || c.is_control() {
             return;
         }
         if self.mode() == Mode::Point {

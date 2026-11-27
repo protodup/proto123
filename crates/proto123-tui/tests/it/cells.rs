@@ -114,13 +114,13 @@ fn one_cell(content: proto123_model::CellContent) -> Session {
 
 #[test]
 fn control_characters_in_a_label_draw_as_spaces() {
-    let mut s = Session::new(high_contrast(), HostKind::Native);
-    s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
-    s.dispatch(Command::CellBeginEntry('\''));
-    for c in "a\tb".chars() {
-        s.dispatch(Command::CellEditInput(c));
-    }
-    s.dispatch(Command::CellCommitEdit(Then::Stay));
+    // Tabs cannot be typed into a cell (they are refused at entry), but a label read from a file
+    // may hold one; it must still draw as a space.
+    let s = one_cell(proto123_model::CellContent::Label {
+        text: "a\tb".to_owned(),
+        align: proto123_model::Alignment::Left,
+        prefix: None,
+    });
     let text = row_text(&s, 3);
     assert!(text.contains("a b"), "{text}");
     assert!(!text.contains('\t'), "{text:?}");

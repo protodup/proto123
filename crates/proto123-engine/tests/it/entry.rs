@@ -159,3 +159,15 @@ fn a_text_entry_one_past_the_limit_is_refused_and_the_editor_stays_open() {
         Some("Text is longer than 32767 characters; shorten it to enter it")
     );
 }
+
+#[test]
+fn control_characters_are_ignored_at_entry_so_they_never_reach_a_cell() {
+    let mut s = session();
+    // A control character that starts an entry is ignored; the next character starts it.
+    type_keys(&mut s, "\u{7}x");
+    assert_eq!(s.mode(), Mode::Label);
+    // One inside an entry is dropped and the rest of the text is kept.
+    type_keys(&mut s, "a\u{1}b\u{0}");
+    s.dispatch(Command::CellCommitEdit(Then::Stay));
+    assert_eq!(value_at(&s, "A1"), Value::Text("xab".to_owned()));
+}
