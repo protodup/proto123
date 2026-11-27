@@ -1,6 +1,6 @@
 use crate::common::{addr, enter, session, type_keys};
 use proto123_calc::FIRST_SHEET;
-use proto123_engine::{CATALOG, Command, Mode, PromptButton, Redraw, StringKey, text};
+use proto123_engine::{CATALOG_NATIVE, Command, Mode, PromptButton, Redraw, StringKey, text};
 use proto123_theme::ThemeId;
 use proto123_tui::{InputMapper, Key, Mods, RawEvent, RawKind, render};
 use proto123_value::Value;
@@ -44,12 +44,15 @@ fn slash_opens_menu_arrows_wrap_letters_activate_and_esc_steps_up() {
     let menu = s.menu().unwrap();
     assert_eq!(menu.path, Vec::<usize>::new());
     assert_eq!(menu.highlighted, 0);
-    assert_eq!(menu.second_line_text(CATALOG), "New  Open  Save");
+    assert_eq!(
+        menu.second_line_text(CATALOG_NATIVE),
+        "New  Open  Save  Load URL  Quit"
+    );
 
     // Left wraps around to View (index 4), Right wraps back to File (index 0).
     send_key(&mut s, &mut mapper, Key::Left);
     assert_eq!(s.menu().unwrap().highlighted, 4);
-    assert_eq!(s.menu().unwrap().second_line_text(CATALOG), "Theme");
+    assert_eq!(s.menu().unwrap().second_line_text(CATALOG_NATIVE), "Theme");
     send_key(&mut s, &mut mapper, Key::Right);
     assert_eq!(s.menu().unwrap().highlighted, 0);
 
@@ -57,7 +60,7 @@ fn slash_opens_menu_arrows_wrap_letters_activate_and_esc_steps_up() {
     send_key(&mut s, &mut mapper, Key::Enter);
     assert_eq!(s.menu().unwrap().path, vec![0]);
     assert_eq!(
-        s.menu().unwrap().second_line_text(CATALOG),
+        s.menu().unwrap().second_line_text(CATALOG_NATIVE),
         text(StringKey::MenuFileNewDesc)
     );
     send_key(&mut s, &mut mapper, Key::Esc);

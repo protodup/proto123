@@ -24,6 +24,9 @@ pub struct FakeHost {
     pub recorded: Vec<Effect>,
     /// When set, every write fails with `io` (a full disk or a read-only folder, say).
     pub fail_writes: bool,
+    /// When set, fetches are recorded but never answered, so a load stays pending (busy and
+    /// cancel scenarios).
+    pub hold_fetches: bool,
 }
 
 impl FakeHost {
@@ -35,6 +38,7 @@ impl FakeHost {
             clock,
             recorded: Vec::new(),
             fail_writes: false,
+            hold_fetches: false,
         }
     }
 
@@ -77,6 +81,7 @@ impl FakeHost {
                 ),
                 None => failed(*token, IoError::NotFound),
             }),
+            Effect::Fetch { .. } if self.hold_fetches => None,
             Effect::Fetch {
                 token,
                 url,
@@ -120,7 +125,8 @@ impl FakeHost {
                 None
             }
             // The fake answers fetches at once, so there is never one to cancel.
-            Effect::CancelFetch { .. } | Effect::UnsavedChanged(_) => None,
+            // Quit leaves the host's loop; the fake has no loop to leave.
+            Effect::CancelFetch { .. } | Effect::UnsavedChanged(_) | Effect::Quit => None,
         }
     }
 }

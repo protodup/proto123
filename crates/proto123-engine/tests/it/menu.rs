@@ -1,17 +1,11 @@
 use proto123_engine::menu::verify;
 use proto123_engine::{
-    CATALOG, CommandId, CommandSpec, MenuKind, MenuNode, REGISTRY, StringKey, text,
+    CATALOG_NATIVE, CATALOG_WEB, CommandId, CommandSpec, MenuKind, MenuNode, REGISTRY, StringKey,
+    text,
 };
 
-#[test]
-fn shipped_catalog_passes_and_matches_contract_tree() {
-    let violations = verify(CATALOG, REGISTRY);
-    assert!(
-        violations.is_empty(),
-        "unexpected violations: {violations:?}"
-    );
-
-    let tree: Vec<(&str, Vec<(&str, CommandId)>)> = CATALOG
+fn tree(catalog: &[MenuNode]) -> Vec<(&'static str, Vec<(&'static str, CommandId)>)> {
+    catalog
         .iter()
         .map(|root| {
             let children = match root.kind {
@@ -26,43 +20,56 @@ fn shipped_catalog_passes_and_matches_contract_tree() {
             };
             (text(root.label), children)
         })
-        .collect();
+        .collect()
+}
 
-    assert_eq!(
-        tree,
-        vec![
-            (
-                "File",
-                vec![
-                    ("New", CommandId::FileNewWorkbook),
-                    ("Open", CommandId::FileOpen),
-                    ("Save", CommandId::FileSave),
-                ],
-            ),
-            (
-                "Edit",
-                vec![("Undo", CommandId::EditUndo), ("Redo", CommandId::EditRedo),],
-            ),
-            (
-                "Range",
-                vec![
-                    ("Erase", CommandId::RangeErase),
-                    ("Copy", CommandId::RangeCopy),
-                    ("Move", CommandId::RangeMove),
-                ],
-            ),
-            (
-                "Worksheet",
-                vec![
-                    ("Add", CommandId::SheetAdd),
-                    ("Rename", CommandId::SheetRename),
-                    ("Next", CommandId::SheetNext),
-                    ("Previous", CommandId::SheetPrevious),
-                ],
-            ),
-            ("View", vec![("Theme", CommandId::ViewCycleTheme)]),
-        ]
-    );
+#[test]
+fn shipped_catalogs_pass_and_match_contract_trees() {
+    assert!(verify(CATALOG_WEB, REGISTRY).is_empty());
+    assert!(verify(CATALOG_NATIVE, REGISTRY).is_empty());
+
+    // The web File menu has no Quit: the browser closes the page (FR-051).
+    let web_file = vec![
+        ("New", CommandId::FileNewWorkbook),
+        ("Open", CommandId::FileOpen),
+        ("Save", CommandId::FileSave),
+        ("Load URL", CommandId::FileLoadUrl),
+    ];
+    // The native File menu ends with Quit (FR-051, contracts/commands.md).
+    let mut native_file = web_file.clone();
+    native_file.push(("Quit", CommandId::AppQuit));
+
+    let rest = vec![
+        (
+            "Edit",
+            vec![("Undo", CommandId::EditUndo), ("Redo", CommandId::EditRedo)],
+        ),
+        (
+            "Range",
+            vec![
+                ("Erase", CommandId::RangeErase),
+                ("Copy", CommandId::RangeCopy),
+                ("Move", CommandId::RangeMove),
+            ],
+        ),
+        (
+            "Worksheet",
+            vec![
+                ("Add", CommandId::SheetAdd),
+                ("Rename", CommandId::SheetRename),
+                ("Next", CommandId::SheetNext),
+                ("Previous", CommandId::SheetPrevious),
+            ],
+        ),
+        ("View", vec![("Theme", CommandId::ViewCycleTheme)]),
+    ];
+    let with_file = |file| {
+        let mut all = vec![("File", file)];
+        all.extend(rest.clone());
+        all
+    };
+    assert_eq!(tree(CATALOG_WEB), with_file(web_file));
+    assert_eq!(tree(CATALOG_NATIVE), with_file(native_file));
 }
 
 #[test]

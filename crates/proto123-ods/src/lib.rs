@@ -1,6 +1,7 @@
 //! L3 `.ods` codec: reads and writes ODF 1.3 spreadsheet packages (contracts/ods-mapping.md).
 
 mod error;
+mod leftout;
 mod read;
 mod write;
 

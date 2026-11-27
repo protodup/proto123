@@ -280,7 +280,10 @@ fn any_other_failure_leaves_the_workbook_history_and_unsaved_flag_alone() {
         (cells(&s), s.can_undo(), s.can_redo(), s.document().unsaved),
         before
     );
-    assert_eq!(s.status().map(|st| st.key), Some(StringKey::StatusIoFailed));
+    assert_eq!(
+        s.status().map(|st| st.key),
+        Some(StringKey::StatusIoPermission)
+    );
 }
 
 #[test]
@@ -422,7 +425,7 @@ fn a_reversed_across_sheet_span_loads_in_tab_order() {
         .set_content(addr("A1"), Some(CellContent::Formula(formula)));
     let bytes = encode(&wb, proto123_engine::UtcMillis(0));
 
-    let (loaded, _, _) = decode("span.ods", &bytes).unwrap();
+    let loaded = decode("span.ods", &bytes).unwrap().workbook;
     let CellContent::Formula(f) = loaded
         .sheet(jan)
         .unwrap()

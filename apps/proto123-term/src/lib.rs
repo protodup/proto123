@@ -4,26 +4,61 @@ pub mod args;
 pub mod effects;
 pub mod fs;
 pub mod guard;
+pub mod http;
 pub mod translate;
 
+use effects::{Runner, Step};
 use proto123_engine::{Command, Redraw, Session, UtcMillis};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// What one dispatch changed: how much to repaint, and whether the loop must end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Batch {
+    pub redraw: Redraw,
+    pub quit: bool,
+}
+
 /// Dispatches one batch of commands, then runs the effects they queued (contracts/host-io.md §1).
 /// Results from the effects are dispatched too, and their effects drained, until none remain.
-pub fn dispatch_batch(session: &mut Session, commands: Vec<Command>) -> Redraw {
-    let mut redraw = Redraw::None;
+pub fn dispatch_batch(session: &mut Session, runner: &mut Runner, commands: Vec<Command>) -> Batch {
+    let mut batch = Batch {
+        redraw: Redraw::None,
+        quit: false,
+    };
     for command in commands {
-        redraw = combine(redraw, session.dispatch(command).redraw);
+        batch.redraw = combine(batch.redraw, session.dispatch(command).redraw);
     }
+    settle(session, runner, &mut batch);
+    batch
+}
+
+/// Dispatches the results of fetches that finished while the loop was waiting (research R23).
+pub fn pump(session: &mut Session, runner: &mut Runner) -> Batch {
+    let mut batch = Batch {
+        redraw: Redraw::None,
+        quit: false,
+    };
+    for command in runner.try_results() {
+        batch.redraw = combine(batch.redraw, session.dispatch(command).redraw);
+    }
+    settle(session, runner, &mut batch);
+    batch
+}
+
+/// Runs queued effects until none remain, folding their results into `batch`.
+fn settle(session: &mut Session, runner: &mut Runner, batch: &mut Batch) {
     loop {
         let effects = session.take_effects(now());
         if effects.is_empty() {
-            return redraw;
+            return;
         }
         for effect in effects {
-            if let Some(result) = effects::run(effect) {
-                redraw = combine(redraw, session.dispatch(result).redraw);
+            match runner.run(effect) {
+                Step::Nothing => {}
+                Step::Result(command) => {
+                    batch.redraw = combine(batch.redraw, session.dispatch(command).redraw);
+                }
+                Step::Quit => batch.quit = true,
             }
         }
     }

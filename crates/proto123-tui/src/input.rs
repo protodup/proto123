@@ -5,7 +5,8 @@ use crate::layout_map::{EdgeDir, HitTarget, LayoutMap};
 use crate::raw::{Button, Key, Mods, Pos, RawEvent, RawKind};
 use proto123_coord::{CellAddr, MAX_COL, MAX_ROW};
 use proto123_engine::{
-    CaretKey, Command, HomeKind, Mode, Prompt, PromptButton, Session, SheetHit, Then,
+    CaretKey, Command, HomeKind, HostKind, Mode, PendingKind, Prompt, PromptButton, Session,
+    SheetHit, Then,
 };
 use proto123_theme::GridMetrics;
 
@@ -448,6 +449,15 @@ fn map_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
             Key::Char('o' | 'O') if mods.ctrl && !mods.alt && !mods.meta => {
                 vec![Command::FileOpen]
             }
+            // `Ctrl+Q` quits the native app only; the web page has no quit (contracts/native-cli).
+            Key::Char('q' | 'Q')
+                if mods.ctrl
+                    && !mods.alt
+                    && !mods.meta
+                    && session.host_kind() == HostKind::Native =>
+            {
+                vec![Command::AppQuit]
+            }
             Key::Char(c) if plain(mods) => vec![Command::CellBeginEntry(c)],
             Key::Left => step(-1, 0),
             Key::Right => step(1, 0),
@@ -473,6 +483,8 @@ fn map_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
             Key::Home => vec![Command::NavJumpHome(HomeKind::RowStart)],
             Key::F(2) => vec![Command::CellBeginEdit],
             Key::F(8) if plain(mods) => vec![Command::NavToggleExtendMode],
+            // `Esc` cancels a running load; the late result is then ignored (FR-039, host-io §5).
+            Key::Esc if fetch_pending(session) => vec![Command::IoCancel],
             Key::Esc if session.extend_mode() => vec![Command::NavToggleExtendMode],
             Key::Delete if plain(mods) => vec![Command::RangeErase],
             _ => Vec::new(),
@@ -690,4 +702,12 @@ fn map_dialog_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
         Key::Char(c) if plain(mods) => vec![Command::PromptInput(c)],
         _ => Vec::new(),
     }
+}
+
+/// Whether a fetch is pending, so `Esc` cancels it (contracts/host-io.md §5).
+fn fetch_pending(session: &Session) -> bool {
+    matches!(
+        session.pending().map(|p| &p.kind),
+        Some(PendingKind::Fetch { .. })
+    )
 }

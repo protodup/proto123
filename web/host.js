@@ -49,6 +49,105 @@ picker.addEventListener("cancel", () => {
   if (chosen) run(window.wasmBindings.io_picker_cancelled(chosen.token, Date.now()));
 });
 
+// Load from a URL (FR-036, FR-040, host-io §2). The core picked the fetch mode and the size limit;
+// the browser streams the body and stops reading once it passes the limit. Each request has its
+// own AbortController, so `cancelFetch` (Esc, or a new load) stops it, and nothing is reported
+// for a request that was cancelled.
+const fetches = new Map();
+
+class TooLarge extends Error {}
+
+handlers.fetch = (effect) => {
+  const token = effect.token();
+  const controller = new AbortController();
+  fetches.set(token, controller);
+  fetchBody(token, effect.url(), effect.mode(), effect.max_bytes(), controller);
+};
+
+handlers.cancelFetch = (effect) => {
+  const controller = fetches.get(effect.token());
+  if (!controller) return;
+  fetches.delete(effect.token());
+  controller.abort();
+};
+
+async function fetchBody(token, url, mode, maxBytes, controller) {
+  const app = window.wasmBindings;
+  let reply;
+  try {
+    const response = await fetch(url, { mode, credentials: "same-origin", signal: controller.signal });
+    if (!response.ok) {
+      reply = app.io_failed(token, "http", response.status, Date.now());
+    } else {
+      const bytes = await readCapped(response, maxBytes);
+      reply = app.io_loaded(token, lastSegment(url), bytes, Date.now());
+    }
+  } catch (error) {
+    if (!fetches.has(token)) return; // cancelled: the core has moved on
+    const code = error instanceof TooLarge ? "too_large" : error instanceof TypeError ? "network" : "io";
+    reply = app.io_failed(token, code, 0, Date.now());
+  }
+  if (!fetches.has(token)) return;
+  fetches.delete(token);
+  run(reply);
+}
+
+// Reads the body up to `maxBytes`; past the limit the stream is cancelled and TooLarge is thrown.
+async function readCapped(response, maxBytes) {
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) throw new TooLarge();
+    return bytes;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new TooLarge();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+// The last path segment of the URL, as the host reports it in `io.loaded` (contract §3).
+function lastSegment(url) {
+  const path = new URL(url).pathname;
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+// Leave-page protection while the workbook has unsaved changes (FR-061): the browser asks first.
+let leaveGuard = null;
+handlers.unsaved = (effect) => {
+  if (effect.flag()) {
+    if (leaveGuard) return;
+    leaveGuard = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", leaveGuard);
+  } else if (leaveGuard) {
+    window.removeEventListener("beforeunload", leaveGuard);
+    leaveGuard = null;
+  }
+};
+
+// Cross-origin files are allowed only when the page says so (contracts/wasm-bridge §4).
+function crossOriginAllowed() {
+  return window.PROTO123_CONFIG?.allowCrossOriginFiles === true;
+}
+
 function runEffect(effect) {
   const kind = effect.kind();
   const handler = handlers[kind];
@@ -83,7 +182,7 @@ function modBits(e) {
 window.addEventListener("TrunkApplicationStarted", () => {
   const app = window.wasmBindings;
   const [w, h, dpr] = gridBox();
-  run(app.start("grid", w, h, dpr, Date.now()));
+  run(app.start("grid", w, h, dpr, Date.now(), location.href, crossOriginAllowed()));
 
   grid.addEventListener("keydown", (e) => {
     const consumed = run(app.on_key(e.key, e.shiftKey, e.ctrlKey, e.altKey, e.metaKey, e.timeStamp, Date.now()));

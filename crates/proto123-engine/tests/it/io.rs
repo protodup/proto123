@@ -143,7 +143,7 @@ fn a_failure_for_the_pending_token_clears_it_and_names_the_code() {
     assert!(s.pending().is_none());
     assert_eq!(
         s.status().map(|st| st.message()),
-        Some("File operation failed: not_found".to_owned())
+        Some("The file was not found".to_owned())
     );
 }
 
@@ -151,7 +151,10 @@ fn a_failure_for_the_pending_token_clears_it_and_names_the_code() {
 fn a_cancelled_failure_is_silent() {
     let mut s = session();
     let token = s
-        .start_pending(PendingKind::Fetch { cancellable: true })
+        .start_pending(PendingKind::Fetch {
+            cancellable: true,
+            url: "https://example.org/a.ods".to_owned(),
+        })
         .expect("idle");
     s.dispatch(Command::IoFailed {
         token,
@@ -165,7 +168,10 @@ fn a_cancelled_failure_is_silent() {
 fn escape_cancels_a_pending_fetch_and_ignores_its_late_result() {
     let mut s = session();
     let token = s
-        .start_pending(PendingKind::Fetch { cancellable: true })
+        .start_pending(PendingKind::Fetch {
+            cancellable: true,
+            url: "https://example.org/a.ods".to_owned(),
+        })
         .expect("idle");
     s.dispatch(Command::IoCancel);
     assert!(s.pending().is_none());

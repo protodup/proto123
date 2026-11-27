@@ -10,7 +10,7 @@ use crate::style::{style, style_with_modifier};
 use crate::tabs::{tab_label, tab_window};
 use proto123_coord::{CellAddr, MAX_COL, MAX_ROW, col_letters};
 use proto123_engine::menu::second_line_for_node;
-use proto123_engine::{CATALOG, Mode, Prompt, PromptButton, Session, SheetHit, StringKey, text};
+use proto123_engine::{Mode, Prompt, PromptButton, Session, SheetHit, StringKey, catalog, text};
 use proto123_model::{Alignment, CellContent};
 use proto123_theme::GlyphSet;
 use proto123_value::Value;
@@ -479,7 +479,7 @@ fn render_context_area(session: &Session, area: Rect, buf: &mut Buffer, map: &mu
         }
         Mode::Menu => {
             if let Some(menu) = session.menu() {
-                let level = menu.current_level(CATALOG);
+                let level = menu.current_level(catalog(session.host_kind()));
                 let depth = menu.path.len();
                 let active_idx = menu.active_index();
                 let mut x = area.x + 1;
@@ -509,14 +509,14 @@ fn render_context_area(session: &Session, area: Rect, buf: &mut Buffer, map: &mu
                 }
                 let y2 = area.y + 2;
                 buf.set_style(Rect::new(area.x, y2, area.width, 1), style(tokens.menu));
-                let second = menu.second_line_text(CATALOG);
+                let second = menu.second_line_text(catalog(session.host_kind()));
                 put(buf, area, area.x + 1, y2, &second, style(tokens.menu));
             }
         }
         _ => {
             let hover = session.root_hover();
             let mut x = area.x + 1;
-            for (index, node) in CATALOG.iter().enumerate() {
+            for (index, node) in catalog(session.host_kind()).iter().enumerate() {
                 let highlighted = hover == Some(index);
                 let label = text(node.label);
                 let item = if highlighted {
@@ -538,7 +538,7 @@ fn render_context_area(session: &Session, area: Rect, buf: &mut Buffer, map: &mu
                 x = x.saturating_add(w + 2);
             }
             if let Some(idx) = hover
-                && let Some(node) = CATALOG.get(idx)
+                && let Some(node) = catalog(session.host_kind()).get(idx)
             {
                 let y2 = area.y + 2;
                 buf.set_style(Rect::new(area.x, y2, area.width, 1), style(tokens.menu));

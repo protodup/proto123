@@ -2,6 +2,7 @@
 //! Checked by `menu::verify` and `cargo xtask menu-commands`.
 
 use crate::command::CommandId;
+use crate::session::HostKind;
 use crate::strings::StringKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,7 +19,8 @@ pub struct MenuNode {
     pub kind: MenuKind,
 }
 
-const FILE_ITEMS: &[MenuNode] = &[
+/// File items every host shows (contracts/commands.md "Menu tree").
+const FILE_ITEMS_WEB: &[MenuNode] = &[
     MenuNode {
         label: StringKey::MenuFileNew,
         desc: StringKey::MenuFileNewDesc,
@@ -36,6 +38,46 @@ const FILE_ITEMS: &[MenuNode] = &[
         desc: StringKey::MenuFileSaveDesc,
         trigger: 'S',
         kind: MenuKind::Leaf(CommandId::FileSave),
+    },
+    MenuNode {
+        label: StringKey::MenuFileLoadUrl,
+        desc: StringKey::MenuFileLoadUrlDesc,
+        trigger: 'L',
+        kind: MenuKind::Leaf(CommandId::FileLoadUrl),
+    },
+];
+
+/// The native File branch: the web items, then Quit as the last entry (FR-051).
+const FILE_ITEMS_NATIVE: &[MenuNode] = &[
+    MenuNode {
+        label: StringKey::MenuFileNew,
+        desc: StringKey::MenuFileNewDesc,
+        trigger: 'N',
+        kind: MenuKind::Leaf(CommandId::FileNewWorkbook),
+    },
+    MenuNode {
+        label: StringKey::MenuFileOpen,
+        desc: StringKey::MenuFileOpenDesc,
+        trigger: 'O',
+        kind: MenuKind::Leaf(CommandId::FileOpen),
+    },
+    MenuNode {
+        label: StringKey::MenuFileSave,
+        desc: StringKey::MenuFileSaveDesc,
+        trigger: 'S',
+        kind: MenuKind::Leaf(CommandId::FileSave),
+    },
+    MenuNode {
+        label: StringKey::MenuFileLoadUrl,
+        desc: StringKey::MenuFileLoadUrlDesc,
+        trigger: 'L',
+        kind: MenuKind::Leaf(CommandId::FileLoadUrl),
+    },
+    MenuNode {
+        label: StringKey::MenuFileQuit,
+        desc: StringKey::MenuFileQuitDesc,
+        trigger: 'Q',
+        kind: MenuKind::Leaf(CommandId::AppQuit),
     },
 ];
 
@@ -109,36 +151,65 @@ const VIEW_ITEMS: &[MenuNode] = &[MenuNode {
     kind: MenuKind::Leaf(CommandId::ViewCycleTheme),
 }];
 
-/// The menu tree: File, Edit, Range, Worksheet, View (Spec 002 contracts/commands.md).
-pub const CATALOG: &[MenuNode] = &[
-    MenuNode {
-        label: StringKey::MenuFile,
-        desc: StringKey::MenuFileDesc,
-        trigger: 'F',
-        kind: MenuKind::Branch(FILE_ITEMS),
-    },
-    MenuNode {
-        label: StringKey::MenuEdit,
-        desc: StringKey::MenuEditDesc,
-        trigger: 'E',
-        kind: MenuKind::Branch(EDIT_ITEMS),
-    },
-    MenuNode {
-        label: StringKey::MenuRange,
-        desc: StringKey::MenuRangeDesc,
-        trigger: 'R',
-        kind: MenuKind::Branch(RANGE_ITEMS),
-    },
-    MenuNode {
-        label: StringKey::MenuWorksheet,
-        desc: StringKey::MenuWorksheetDesc,
-        trigger: 'W',
-        kind: MenuKind::Branch(WORKSHEET_ITEMS),
-    },
-    MenuNode {
-        label: StringKey::MenuView,
-        desc: StringKey::MenuViewDesc,
-        trigger: 'V',
-        kind: MenuKind::Branch(VIEW_ITEMS),
-    },
+const FILE_WEB: MenuNode = MenuNode {
+    label: StringKey::MenuFile,
+    desc: StringKey::MenuFileDesc,
+    trigger: 'F',
+    kind: MenuKind::Branch(FILE_ITEMS_WEB),
+};
+
+const FILE_NATIVE: MenuNode = MenuNode {
+    label: StringKey::MenuFile,
+    desc: StringKey::MenuFileDesc,
+    trigger: 'F',
+    kind: MenuKind::Branch(FILE_ITEMS_NATIVE),
+};
+
+const EDIT_NODE: MenuNode = MenuNode {
+    label: StringKey::MenuEdit,
+    desc: StringKey::MenuEditDesc,
+    trigger: 'E',
+    kind: MenuKind::Branch(EDIT_ITEMS),
+};
+
+const RANGE_NODE: MenuNode = MenuNode {
+    label: StringKey::MenuRange,
+    desc: StringKey::MenuRangeDesc,
+    trigger: 'R',
+    kind: MenuKind::Branch(RANGE_ITEMS),
+};
+
+const WORKSHEET_NODE: MenuNode = MenuNode {
+    label: StringKey::MenuWorksheet,
+    desc: StringKey::MenuWorksheetDesc,
+    trigger: 'W',
+    kind: MenuKind::Branch(WORKSHEET_ITEMS),
+};
+
+const VIEW_NODE: MenuNode = MenuNode {
+    label: StringKey::MenuView,
+    desc: StringKey::MenuViewDesc,
+    trigger: 'V',
+    kind: MenuKind::Branch(VIEW_ITEMS),
+};
+
+/// The menu tree of the web host: File, Edit, Range, Worksheet, View. It has no Quit (the page
+/// is closed by the browser).
+pub const CATALOG_WEB: &[MenuNode] = &[FILE_WEB, EDIT_NODE, RANGE_NODE, WORKSHEET_NODE, VIEW_NODE];
+
+/// The menu tree of the native host: the same branches, with `File → Quit`.
+pub const CATALOG_NATIVE: &[MenuNode] = &[
+    FILE_NATIVE,
+    EDIT_NODE,
+    RANGE_NODE,
+    WORKSHEET_NODE,
+    VIEW_NODE,
 ];
+
+/// The menu tree for `host` (contracts/commands.md, data-model "Menu catalog (changed)").
+pub fn catalog(host: HostKind) -> &'static [MenuNode] {
+    match host {
+        HostKind::Web => CATALOG_WEB,
+        HostKind::Native => CATALOG_NATIVE,
+    }
+}

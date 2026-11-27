@@ -363,6 +363,12 @@ mod hunt {
             Command::SheetAdd,
             Command::FileSave,
             Command::FileOpen,
+            Command::FileLoadUrl,
+            Command::AppQuit,
+            Command::PromptOpenText {
+                kind: TextKind::Url,
+                initial: "https://[".repeat(50),
+            },
         ];
         let mut seen: HashSet<CommandId> = HashSet::new();
         for command in commands {

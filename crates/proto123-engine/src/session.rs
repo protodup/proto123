@@ -9,6 +9,7 @@ use crate::point::PointState;
 use crate::prompt::Prompt;
 use crate::sheets::{SavedViews, SheetHit};
 use crate::strings::{StringKey, fill, text};
+use crate::url::Url;
 use proto123_calc::{CalcBook, FIRST_SHEET};
 use proto123_coord::{CellAddr, CellRange, SheetId};
 use proto123_model::CellContent;
@@ -176,6 +177,10 @@ pub struct Session {
     pub(crate) pending: Option<Pending>,
     pub(crate) next_token: u64,
     pub(crate) last_pick_token: Option<u64>,
+    /// The web page's address; relative loads resolve against it (web only).
+    pub(crate) page: Option<Url>,
+    /// Whether the site allows files from other origins (FR-036; web only).
+    pub(crate) allow_cross_origin: bool,
 }
 
 impl Session {
@@ -205,6 +210,8 @@ impl Session {
             pending: None,
             next_token: 0,
             last_pick_token: None,
+            page: None,
+            allow_cross_origin: false,
         }
     }
 
@@ -376,6 +383,8 @@ impl Session {
             Command::FileNewWorkbook => cells_changed = self.file_new_workbook(),
             Command::FileSave => self.file_save(),
             Command::FileOpen => self.file_open(),
+            Command::FileLoadUrl => self.file_load_url(),
+            Command::AppQuit => self.app_quit(),
             Command::SheetAdd => cells_changed = self.sheet_add(),
             Command::SheetNext => self.sheet_step(1),
             Command::SheetPrevious => self.sheet_step(-1),

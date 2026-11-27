@@ -1,6 +1,6 @@
 //! Accessibility live-region announcement builder (FR-036, contracts/wasm-bridge.md).
 
-use crate::menu_catalog::{CATALOG, MenuKind};
+use crate::menu_catalog::{MenuKind, catalog};
 use crate::session::{Mode, Session};
 use crate::strings::{StringKey, text};
 use proto123_model::CellContent;
@@ -32,7 +32,7 @@ pub(crate) fn build_announcement(session: &Session) -> String {
     let mode_str = text(session.mode().badge());
     let base = if session.mode() == Mode::Menu
         && let Some(menu) = session.menu()
-        && let Some(node) = menu.active_node(CATALOG)
+        && let Some(node) = menu.active_node(catalog(session.host_kind()))
     {
         let item = text(node.label);
         let raw_desc = match node.kind {
@@ -40,7 +40,7 @@ pub(crate) fn build_announcement(session: &Session) -> String {
             MenuKind::Leaf(_) => lower_first(text(node.desc)),
         };
         if let Some(&root_idx) = menu.path.last()
-            && let Some(parent_node) = CATALOG.get(root_idx)
+            && let Some(parent_node) = catalog(session.host_kind()).get(root_idx)
         {
             text(StringKey::AnnounceMenuSub)
                 .replace("{parent}", text(parent_node.label))
@@ -54,7 +54,7 @@ pub(crate) fn build_announcement(session: &Session) -> String {
                 .replace("{mode}", mode_str)
         }
     } else if let Some(idx) = session.root_hover()
-        && let Some(node) = CATALOG.get(idx)
+        && let Some(node) = catalog(session.host_kind()).get(idx)
     {
         let raw_desc = match node.kind {
             MenuKind::Branch(_) => text(node.desc).to_owned(),

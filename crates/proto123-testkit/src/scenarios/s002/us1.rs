@@ -45,8 +45,9 @@ fn put(wb: &mut Workbook, id: SheetId, at: &str, content: CellContent) {
 /// A session holding the start document, as if it had just been opened (FR-020).
 pub fn loaded_session(kind: HostKind) -> Result<Session, String> {
     let bytes = files::encode(&start_document(), CLOCK);
-    let (workbook, _report, format) =
-        files::decode(SAVED_NAME, &bytes).map_err(|e| format!("start document: {e:?}"))?;
+    let files::Decoded {
+        workbook, format, ..
+    } = files::decode(SAVED_NAME, &bytes).map_err(|e| format!("start document: {e:?}"))?;
     let mut session = Session::new(high_contrast(), kind);
     session.replace_workbook(
         workbook,

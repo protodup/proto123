@@ -36,10 +36,13 @@ fn a_missing_file_fails_with_its_code_and_clears_the_pending_read() {
 }
 
 #[test]
-fn a_fetched_body_clears_the_pending_fetch_without_a_status() {
+fn a_fetched_body_clears_the_pending_fetch_and_reports_why_it_is_not_loaded() {
     let mut s = session();
     let token = s
-        .start_pending(PendingKind::Fetch { cancellable: true })
+        .start_pending(PendingKind::Fetch {
+            cancellable: true,
+            url: "https://example.org/a.ods".to_owned(),
+        })
         .expect("idle");
     s.queue(Intent::Fetch {
         token,
@@ -54,14 +57,21 @@ fn a_fetched_body_clears_the_pending_fetch_without_a_status() {
     host.run(&mut s);
 
     assert!(s.pending().is_none());
-    assert!(s.status().is_none());
+    // Two bytes named `.ods` are not a package (research R18): the load says so.
+    assert_eq!(
+        s.status().map(|st| st.key),
+        Some(proto123_engine::StringKey::StatusLoadNotPackage)
+    );
 }
 
 #[test]
 fn an_http_error_reports_its_status_and_an_unknown_url_reports_network() {
     let mut s = session();
     let token = s
-        .start_pending(PendingKind::Fetch { cancellable: true })
+        .start_pending(PendingKind::Fetch {
+            cancellable: true,
+            url: "https://example.org/a.ods".to_owned(),
+        })
         .expect("idle");
     s.queue(Intent::Fetch {
         token,
@@ -78,7 +88,10 @@ fn an_http_error_reports_its_status_and_an_unknown_url_reports_network() {
     assert_eq!(s.status().and_then(|st| st.args.count), Some(404));
 
     let token = s
-        .start_pending(PendingKind::Fetch { cancellable: true })
+        .start_pending(PendingKind::Fetch {
+            cancellable: true,
+            url: "https://example.org/a.ods".to_owned(),
+        })
         .expect("idle after a failure");
     s.queue(Intent::Fetch {
         token,
@@ -116,7 +129,7 @@ fn an_empty_picker_queue_cancels_and_a_chosen_file_is_loaded() {
     // Two bytes are not an .ods package: the load is refused and says so (FR-021).
     assert_eq!(
         s.status().map(|st| st.key),
-        Some(proto123_engine::StringKey::StatusLoadDamaged)
+        Some(proto123_engine::StringKey::StatusLoadNotPackage)
     );
 }
 
@@ -124,7 +137,10 @@ fn an_empty_picker_queue_cancels_and_a_chosen_file_is_loaded() {
 fn a_cancel_is_recorded_and_reports_nothing() {
     let mut s = session();
     let token = s
-        .start_pending(PendingKind::Fetch { cancellable: true })
+        .start_pending(PendingKind::Fetch {
+            cancellable: true,
+            url: "https://example.org/a.ods".to_owned(),
+        })
         .expect("idle");
     s.queue(Intent::CancelFetch { token });
     let mut host = FakeHost::new(CLOCK);

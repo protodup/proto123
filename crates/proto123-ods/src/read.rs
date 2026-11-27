@@ -3,6 +3,7 @@
 //! because cells need alignment and columns need widths.
 
 use crate::error::OdsError;
+use crate::leftout::{self, StyleFacts};
 use crate::write::MIMETYPE;
 use chrono::{NaiveDate, NaiveDateTime};
 use proto123_coord::{CellAddr, MAX_COL, SheetId};
@@ -15,11 +16,11 @@ use proto123_package::{
 use proto123_value::{CurrencyCode, NumKind, TypedNumber};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-const NS_OFFICE: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
-const NS_TABLE: &str = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
-const NS_TEXT: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
-const NS_STYLE: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
-const NS_FO: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
+pub(crate) const NS_OFFICE: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+pub(crate) const NS_TABLE: &str = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+pub(crate) const NS_TEXT: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+pub(crate) const NS_STYLE: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+pub(crate) const NS_FO: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
 const NS_META: &str = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
 const NS_MANIFEST: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
 const MANIFEST_PATH: &str = "META-INF/manifest.xml";
@@ -166,15 +167,16 @@ fn creation_date(xml: &[u8], limits: &ReadLimits) -> Result<Option<String>, OdsE
 /// Named and automatic styles that cells and columns refer to. Only the properties the reader
 /// needs are kept: alignment, column width, and the parent link.
 #[derive(Default)]
-struct StyleTable {
+pub(crate) struct StyleTable {
     styles: HashMap<String, StyleDef>,
 }
 
 #[derive(Default)]
-struct StyleDef {
+pub(crate) struct StyleDef {
     parent: Option<String>,
     align: Option<String>,
     column_width: Option<String>,
+    pub(crate) facts: StyleFacts,
 }
 
 impl StyleTable {
@@ -185,6 +187,7 @@ impl StyleTable {
                 Event::Start(start) if start.namespace == NS_STYLE && start.local_name == "style" => {
                     if let Some(name) = attribute(&start, NS_STYLE, "name") {
                         let def = self.styles.entry(name.to_owned()).or_default();
+                        def.facts.note_style(&start);
                         if def.parent.is_none() {
                             def.parent = attribute(&start, NS_STYLE, "parent-style-name")
                                 .map(str::to_owned);
@@ -197,6 +200,7 @@ impl StyleTable {
                         continue;
                     };
                     let def = self.styles.entry(name.clone()).or_default();
+                    def.facts.note(&start);
                     if start.namespace == NS_STYLE && start.local_name == "paragraph-properties" {
                         if def.align.is_none() {
                             def.align = attribute(&start, NS_FO, "text-align").map(str::to_owned);
@@ -218,6 +222,21 @@ impl StyleTable {
             }
         }
         Ok(())
+    }
+
+    /// Whether `pick` holds for `style` or any parent it inherits from (bounded, as `inherited`).
+    pub(crate) fn chain_has(&self, style: &str, pick: fn(&StyleDef) -> bool) -> bool {
+        let mut name = Some(style);
+        for _ in 0..MAX_STYLE_DEPTH {
+            let Some(def) = name.and_then(|n| self.styles.get(n)) else {
+                return false;
+            };
+            if pick(def) {
+                return true;
+            }
+            name = def.parent.as_deref();
+        }
+        false
     }
 
     /// The inherited property `pick` of `style`, following parent links a bounded number of times.
@@ -319,6 +338,9 @@ impl<'a> Builder<'a> {
     }
 
     fn start(&mut self, start: Start) -> Result<(), OdsError> {
+        for kind in leftout::element(&start, self.cell.is_some(), self.styles) {
+            self.left_out.insert(kind);
+        }
         match (start.namespace.as_str(), start.local_name.as_str()) {
             (NS_TABLE, "table") => self.begin_table(&start),
             (NS_TABLE, "table-column") => self.column(&start),
@@ -449,6 +471,11 @@ impl<'a> Builder<'a> {
         let attr = |name: &str| attribute(start, NS_TABLE, name)
             .or_else(|| attribute(start, NS_OFFICE, name))
             .map(str::to_owned);
+        let value_type = attribute(start, NS_OFFICE, "value-type");
+        let style = attribute(start, NS_TABLE, "style-name");
+        for kind in leftout::cell(value_type, style, self.styles) {
+            self.left_out.insert(kind);
+        }
         self.cell = Some(CellState {
             repeat: repeat_count(start, "number-columns-repeated")?,
             value_type: attribute(start, NS_OFFICE, "value-type").map(str::to_owned),

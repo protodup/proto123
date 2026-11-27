@@ -144,6 +144,7 @@ impl WebEffect {
             Effect::WriteFile { .. } => "writeFile",
             Effect::Download { .. } => "download",
             Effect::UnsavedChanged(_) => "unsaved",
+            Effect::Quit => "quit",
         }
         .to_owned()
     }
@@ -155,7 +156,7 @@ impl WebEffect {
             | Effect::Fetch { token, .. }
             | Effect::CancelFetch { token }
             | Effect::WriteFile { token, .. } => token as f64,
-            Effect::Download { .. } | Effect::UnsavedChanged(_) => 0.0,
+            Effect::Download { .. } | Effect::UnsavedChanged(_) | Effect::Quit => 0.0,
         }
     }
 
@@ -306,8 +307,15 @@ pub fn start(
     css_h: u32,
     dpr: f64,
     now_ms: f64,
+    page_url: &str,
+    allow_cross_origin: bool,
 ) -> Result<Reply, JsValue> {
-    let session = Session::new(high_contrast(), HostKind::Web);
+    let mut session = Session::new(high_contrast(), HostKind::Web);
+    // The page's address decides which loads are same-origin (research R9, FR-036).
+    session.set_web_page(
+        (!page_url.is_empty()).then_some(page_url),
+        allow_cross_origin,
+    );
     let theme_metrics = session.theme().metrics;
     let (terminal, metrics, mismatch) =
         make_terminal(parent_id, (css_w, css_h), dpr, &theme_metrics)?;
@@ -404,14 +412,15 @@ fn io_error(code: &str, http_status: u16) -> IoError {
         "exists" => IoError::Exists,
         "invalid_path" => IoError::InvalidPath,
         "no_space" => IoError::NoSpace,
-        "network" => IoError::Network,
+        "io" => IoError::Io,
         "timeout" => IoError::Timeout,
         "http" => IoError::Http {
             status: http_status,
         },
         "too_large" => IoError::TooLarge,
         "cancelled" => IoError::Cancelled,
-        _ => IoError::Io,
+        // The browser reports `network` for every failed fetch it cannot explain (contract §4).
+        _ => IoError::Network,
     }
 }
 

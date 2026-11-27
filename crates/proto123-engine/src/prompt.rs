@@ -14,7 +14,7 @@ pub enum RangePromptKind {
 }
 
 /// What a confirmed prompt does next (the spec's `Then`; renamed here so it does not share a
-/// name with the commit-and-move `command::Then`). Only `New` is built in this slice.
+/// name with the commit-and-move `command::Then`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Continuation {
     New,
@@ -82,7 +82,7 @@ impl Prompt {
                 ConfirmKind::Discard(Continuation::Open) => StringKey::PromptDiscardOpen,
                 ConfirmKind::Discard(Continuation::LoadUrl) => StringKey::PromptDiscardLoadUrl,
                 ConfirmKind::Overwrite { .. } => StringKey::PromptOverwrite,
-                ConfirmKind::Quit => StringKey::PromptQuit,
+                ConfirmKind::Quit => StringKey::PromptConfirmQuit,
             },
             Self::Text { kind, .. } => match kind {
                 TextKind::SavePath => StringKey::PromptTextSavePath,
@@ -266,7 +266,7 @@ impl Session {
         false
     }
 
-    /// Runs a confirmed question. Only discarding for a new workbook is built.
+    /// Runs a confirmed question.
     fn confirmed(&mut self, kind: ConfirmKind) -> bool {
         match kind {
             ConfirmKind::Discard(Continuation::New) => {
@@ -277,11 +277,19 @@ impl Session {
                 self.start_open();
                 false
             }
+            ConfirmKind::Discard(Continuation::LoadUrl) => {
+                self.start_load_url();
+                false
+            }
             ConfirmKind::Overwrite { path } => {
                 self.overwrite_confirmed(path);
                 false
             }
-            _ => self.action_not_available(),
+            ConfirmKind::Quit => {
+                self.close_prompt();
+                self.queue(crate::io::Intent::Quit);
+                false
+            }
         }
     }
 

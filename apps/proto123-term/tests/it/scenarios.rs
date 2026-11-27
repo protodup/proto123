@@ -3,7 +3,7 @@ use crossterm::event::{
 };
 use proto123_engine::HostKind;
 use proto123_term::translate::translate;
-use proto123_testkit::scenarios::s002::{us1, us2};
+use proto123_testkit::scenarios::s002::{us1, us2, us3};
 use proto123_testkit::{
     TargetTranslate, check_target_with_theme, replay_with_theme, scenarios, translate_script,
 };
@@ -190,4 +190,13 @@ fn us2_sheets_through_terminal_keys_and_mouse() {
     let mouse = translate_script(&Native, us2::MOUSE).expect("terminal translation");
     let (session, _) = replay_with_theme(&mouse, theme);
     assert_eq!(us2::summary(&session), us2::expected_mouse());
+}
+
+#[test]
+fn us3_load_discard_and_failures_through_terminal_keys() {
+    for case in us3::cases() {
+        let script = (case.script)(HostKind::Native);
+        let events = translate_script(&Native, &script).expect("terminal translation");
+        us3::check(&case, HostKind::Native, &events).unwrap_or_else(|e| panic!("{e}"));
+    }
 }

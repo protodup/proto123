@@ -242,12 +242,13 @@ fn ok_and_cancel_buttons_run_on_a_text_prompt() {
     let map = draw(&s);
     let ok = button_rect(&map, PromptButton::Ok);
     pointer(&mut mapper, &mut s, &map, ok.x, ok.y);
+    // An empty address is refused with its reason, and the dialog stays open to correct it.
     assert!(
-        s.prompt().is_none(),
-        "the action is not built, so the dialog closes"
+        s.prompt().is_some(),
+        "the prompt stays open for a correction"
     );
     let status = s.status().expect("status shown").message();
-    assert_eq!(status, text(StringKey::StatusNotAvailable));
+    assert_eq!(status, text(StringKey::DiagUrlMalformed));
 }
 
 #[test]
@@ -492,5 +493,50 @@ fn pointer_motion_over_the_bar_reports_the_hover_once() {
         mapper.map(motion(5, 10), &map, &s),
         vec![Command::SheetHover(None)],
         "leaving the bar clears the hover"
+    );
+}
+
+fn key_with(session: &mut Session, mapper: &mut InputMapper, key: Key, mods: Mods) -> Vec<Command> {
+    let raw = RawEvent {
+        t_ms: 0,
+        kind: RawKind::Key { key, mods },
+    };
+    let layout = draw(session);
+    mapper.map(raw, &layout, session)
+}
+
+#[test]
+fn ctrl_q_quits_the_native_app_and_is_not_mapped_on_the_web() {
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    let mut native = Session::new(high_contrast(), HostKind::Native);
+    let mut mapper = InputMapper::new(high_contrast().metrics);
+    assert_eq!(
+        key_with(&mut native, &mut mapper, Key::Char('q'), ctrl),
+        vec![Command::AppQuit]
+    );
+
+    // On the web `Ctrl+Q` is left to the browser: no command, and nothing consumed.
+    let mut web = Session::new(high_contrast(), HostKind::Web);
+    let mut mapper = InputMapper::new(high_contrast().metrics);
+    assert!(key_with(&mut web, &mut mapper, Key::Char('q'), ctrl).is_empty());
+}
+
+#[test]
+fn esc_cancels_a_pending_fetch_and_does_nothing_else_in_ready() {
+    let mut s = Session::new(high_contrast(), HostKind::Native);
+    let mut mapper = InputMapper::new(high_contrast().metrics);
+    assert!(key_with(&mut s, &mut mapper, Key::Esc, Mods::default()).is_empty());
+
+    s.start_pending(proto123_engine::PendingKind::Fetch {
+        cancellable: true,
+        url: "https://example.org/a.ods".to_owned(),
+    })
+    .expect("idle");
+    assert_eq!(
+        key_with(&mut s, &mut mapper, Key::Esc, Mods::default()),
+        vec![Command::IoCancel]
     );
 }

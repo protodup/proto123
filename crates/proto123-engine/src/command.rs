@@ -33,6 +33,8 @@ pub enum CommandId {
     FileNewWorkbook,
     FileSave,
     FileOpen,
+    FileLoadUrl,
+    AppQuit,
     SheetAdd,
     SheetNext,
     SheetPrevious,
@@ -191,6 +193,16 @@ pub const REGISTRY: &[CommandSpec] = &[
     CommandSpec {
         id: CommandId::FileOpen,
         name: "file.open",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::FileLoadUrl,
+        name: "file.loadUrl",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::AppQuit,
+        name: "app.quit",
         undoable: false,
     },
     CommandSpec {
@@ -428,6 +440,10 @@ pub enum Command {
     FileNewWorkbook,
     FileSave,
     FileOpen,
+    /// Asks for an address and loads the file it names (`file.loadUrl`).
+    FileLoadUrl,
+    /// Quits the native app, asking first when there are unsaved changes (`app.quit`).
+    AppQuit,
     SheetAdd,
     SheetNext,
     SheetPrevious,
@@ -513,6 +529,8 @@ impl Command {
             Self::FileNewWorkbook => CommandId::FileNewWorkbook,
             Self::FileSave => CommandId::FileSave,
             Self::FileOpen => CommandId::FileOpen,
+            Self::FileLoadUrl => CommandId::FileLoadUrl,
+            Self::AppQuit => CommandId::AppQuit,
             Self::SheetAdd => CommandId::SheetAdd,
             Self::SheetNext => CommandId::SheetNext,
             Self::SheetPrevious => CommandId::SheetPrevious,

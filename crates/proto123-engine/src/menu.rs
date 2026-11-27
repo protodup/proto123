@@ -1,7 +1,7 @@
 //! Slash Command Bar state machine, command dispatch, and catalog verification (US5, FR-025/026).
 
 use crate::command::{CommandId, CommandSpec};
-use crate::menu_catalog::{CATALOG, MenuKind, MenuNode};
+use crate::menu_catalog::{MenuKind, MenuNode, catalog};
 use crate::session::{Mode, Session};
 use crate::strings::text;
 use std::collections::HashSet;
@@ -159,7 +159,7 @@ impl Session {
         if !matches!(self.mode(), Mode::Ready | Mode::Menu) {
             return false;
         }
-        let Some(node) = CATALOG.get(root_index) else {
+        let Some(node) = catalog(self.host_kind()).get(root_index) else {
             return false;
         };
         self.set_root_hover(None);
@@ -188,7 +188,7 @@ impl Session {
         let Some(mut menu) = self.menu().cloned() else {
             return;
         };
-        let len = menu.current_level(CATALOG).len();
+        let len = menu.current_level(catalog(self.host_kind())).len();
         if len == 0 {
             return;
         }
@@ -208,14 +208,14 @@ impl Session {
     pub(crate) fn menu_hover(&mut self, index: Option<usize>) {
         match self.mode() {
             Mode::Ready => {
-                let valid = index.filter(|&i| i < CATALOG.len());
+                let valid = index.filter(|&i| i < catalog(self.host_kind()).len());
                 self.set_root_hover(valid);
             }
             Mode::Menu => {
                 let Some(mut menu) = self.menu().cloned() else {
                     return;
                 };
-                let len = menu.current_level(CATALOG).len();
+                let len = menu.current_level(catalog(self.host_kind())).len();
                 menu.hovered = index.filter(|&i| i < len);
                 self.set_menu(Some(menu));
             }
@@ -230,7 +230,7 @@ impl Session {
         let Some(mut menu) = self.menu().cloned() else {
             return false;
         };
-        let level = menu.current_level(CATALOG);
+        let level = menu.current_level(catalog(self.host_kind()));
         let target = index.unwrap_or_else(|| menu.active_index());
         let Some(node) = level.get(target) else {
             return false;
@@ -258,7 +258,7 @@ impl Session {
         let Some(menu) = self.menu().cloned() else {
             return false;
         };
-        let level = menu.current_level(CATALOG);
+        let level = menu.current_level(catalog(self.host_kind()));
         let Some(idx) = level
             .iter()
             .position(|node| node.trigger.eq_ignore_ascii_case(&ch))
@@ -297,6 +297,22 @@ impl Session {
     fn run_menu_leaf(&mut self, id: CommandId) -> bool {
         match id {
             CommandId::FileNewWorkbook => self.file_new_workbook(),
+            CommandId::FileOpen => {
+                self.file_open();
+                false
+            }
+            CommandId::FileSave => {
+                self.file_save();
+                false
+            }
+            CommandId::FileLoadUrl => {
+                self.file_load_url();
+                false
+            }
+            CommandId::AppQuit => {
+                self.app_quit();
+                false
+            }
             CommandId::EditUndo => self.undo(),
             CommandId::EditRedo => self.redo(),
             CommandId::RangeErase => self.erase_selection(),

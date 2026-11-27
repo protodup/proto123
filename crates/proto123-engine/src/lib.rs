@@ -18,6 +18,7 @@ mod prompt;
 mod session;
 pub mod sheets;
 mod strings;
+pub mod url;
 
 pub use command::{
     CaretKey, Command, CommandId, CommandSpec, HomeKind, PromptButton, REGISTRY, Then,
@@ -26,7 +27,7 @@ pub use document::{Document, Source, SourceFormat};
 pub use entry::{EntryError, classify_entry};
 pub use io::{Effect, FetchMode, Intent, IoError, Pending, PendingKind, UtcMillis};
 pub use menu::MenuState;
-pub use menu_catalog::{CATALOG, MenuKind, MenuNode};
+pub use menu_catalog::{CATALOG_NATIVE, CATALOG_WEB, MenuKind, MenuNode, catalog};
 pub use point::{PointState, is_point_eligible};
 pub use prompt::{ConfirmKind, Continuation, Prompt, RangePromptKind, TextKind};
 pub use session::{

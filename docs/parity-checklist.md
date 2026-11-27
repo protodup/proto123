@@ -55,6 +55,8 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `edit.undo` | Revert last `proto123-ops` delta | `Ctrl+Z` | Click `/Edit/Undo` | `/Edit/Undo` | Spec 002 | `[x]` |
 | `edit.redo` | Reapply undone `proto123-ops` delta | `Ctrl+Y` | Click `/Edit/Redo` | `/Edit/Redo` | Spec 002 | `[x]` |
 | `file.newWorkbook` | Reset workbook (confirm if non-empty) | `/ F N` | Click `/File/New` + `[Yes]`/`[No]` | `/File/New` | Spec 002 | `[x]` |
+| `file.loadUrl` | Load a spreadsheet from a web address (asks first with unsaved changes; web resolves against the page and allows same-origin only unless the site opts in) | `/ F L` | Click `/File/Load URL` | `/File/Load URL` | Spec 002 | `[x]` |
+| `app.quit` | Quit the native app (asks first with unsaved changes; refused while a save is being written) | `Ctrl+Q` (native only) | Click `/File/Quit` (native only) | `/File/Quit` (native only) | Spec 002 | `[x]` |
 | `view.cycleTheme` | Cycle built-in themes (`high-contrast`, `console16`, `mono`) | `/ V T` | Click `/View/Theme` | `/View/Theme` | `N/A` | `[x]` |
 
 ---

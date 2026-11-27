@@ -60,6 +60,23 @@ impl IoError {
         }
     }
 
+    /// The catalog message for this failure (FR-040). Each code has its own reason.
+    pub fn status_key(&self) -> StringKey {
+        match self {
+            Self::NotFound => StringKey::StatusIoNotFound,
+            Self::Permission => StringKey::StatusIoPermission,
+            Self::Exists => StringKey::StatusIoExists,
+            Self::InvalidPath => StringKey::StatusIoInvalidPath,
+            Self::NoSpace => StringKey::StatusIoNoSpace,
+            Self::Io => StringKey::StatusIoIo,
+            Self::Network => StringKey::StatusIoNetwork,
+            Self::Timeout => StringKey::StatusIoTimeout,
+            Self::Http { .. } => StringKey::StatusIoHttp,
+            Self::TooLarge => StringKey::StatusIoTooLarge,
+            Self::Cancelled => StringKey::StatusIoCancelled,
+        }
+    }
+
     fn status_args(&self) -> StatusArgs {
         StatusArgs {
             code: Some(self.code()),
@@ -75,7 +92,11 @@ impl IoError {
 /// What the core still waits for. At most one exists at a time (FR-039).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PendingKind {
-    Fetch { cancellable: bool },
+    /// `url` is the address being fetched, without its fragment (R9).
+    Fetch {
+        cancellable: bool,
+        url: String,
+    },
     ReadFile,
     /// `revision` is the document revision the bytes were built from (FR-015).
     WriteFile {
@@ -114,6 +135,8 @@ pub enum Intent {
     CancelFetch {
         token: u64,
     },
+    /// Leave the host's loop. Native only; the web host never receives it.
+    Quit,
     /// Built into bytes when the queue drains, so the bytes match the document at that moment.
     WriteFile {
         token: u64,
@@ -150,6 +173,8 @@ pub enum Effect {
     CancelFetch {
         token: u64,
     },
+    /// Leave the host's loop (native `app.quit`).
+    Quit,
     /// A write's bytes: the whole `.ods` package of the current workbook at `now`.
     WriteFile {
         token: u64,
@@ -196,6 +221,7 @@ impl Session {
                 max_bytes: MAX_INPUT_BYTES,
             },
             Intent::CancelFetch { token } => Effect::CancelFetch { token },
+            Intent::Quit => Effect::Quit,
             Intent::WriteFile {
                 token,
                 path,
@@ -282,7 +308,7 @@ impl Session {
             return;
         }
         self.set_status(Status {
-            key: StringKey::StatusIoFailed,
+            key: error.status_key(),
             args: error.status_args(),
             hint: None,
             kind: StatusKind::Error,
@@ -316,7 +342,9 @@ impl Session {
     pub(crate) fn io_cancel(&mut self) {
         let Some(Pending {
             token,
-            kind: PendingKind::Fetch { cancellable: true },
+            kind: PendingKind::Fetch {
+                cancellable: true, ..
+            },
         }) = self.pending.clone()
         else {
             return;

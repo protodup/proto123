@@ -18,6 +18,8 @@ proto123-engine = { path = "../../crates/proto123-engine" }
 proto123-tui = { path = "../../crates/proto123-tui" }
 ratatui = { workspace = true, features = ["crossterm"] }
 crossterm = { workspace = true }
+ureq = { workspace = true }
+rustls = { workspace = true }
 
 [dev-dependencies]
 proto123-testkit = { path = "../../crates/proto123-testkit" }

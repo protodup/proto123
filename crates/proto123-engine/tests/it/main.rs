@@ -13,6 +13,8 @@ mod files;
 #[cfg(test)]
 mod io;
 #[cfg(test)]
+mod load;
+#[cfg(test)]
 mod menu;
 #[cfg(test)]
 mod menu_flow;
@@ -24,3 +26,5 @@ mod range;
 mod sheets;
 #[cfg(test)]
 mod status;
+#[cfg(test)]
+mod url;

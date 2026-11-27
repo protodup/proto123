@@ -2,7 +2,7 @@
 //! which go through the same translation the wasm exports use.
 
 use proto123_engine::{HostKind, Session};
-use proto123_testkit::scenarios::s002::{us1, us2};
+use proto123_testkit::scenarios::s002::{us1, us2, us3};
 use proto123_testkit::{
     TargetTranslate, check_target, replay_with_theme, scenarios, translate_script,
 };
@@ -271,4 +271,13 @@ fn us2_sheets_through_web_keys_and_mouse() {
     let mouse = translate_script(&Web, us2::MOUSE).expect("web translation");
     let (session, _) = replay_with_theme(&mouse, high_contrast());
     assert_eq!(us2::summary(&session), us2::expected_mouse());
+}
+
+#[test]
+fn us3_load_discard_and_failures_through_web_keys() {
+    for case in us3::cases() {
+        let script = (case.script)(HostKind::Web);
+        let events = translate_script(&Web, &script).expect("web translation");
+        us3::check(&case, HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
+    }
 }
