@@ -2,11 +2,12 @@
 //! (FR-004, FR-015, FR-023; data-model.md "Mode transitions").
 
 use crate::command::{CaretKey, Then};
-use crate::entry::classify_entry;
+use crate::entry::{classify_entry, text_too_long};
 use crate::session::{EditState, Mode, Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
 use proto123_coord::CellAddr;
 use proto123_ops::Op;
+use proto123_value::MAX_TEXT;
 
 /// Byte offset of a character index (clamped to the end).
 fn byte_index(s: &str, char_idx: usize) -> usize {
@@ -169,6 +170,18 @@ impl Session {
                 return false;
             }
         };
+        if text_too_long(content.as_ref()) {
+            self.set_status(Status {
+                key: StringKey::DiagTextTooLong,
+                args: StatusArgs {
+                    limit: Some(MAX_TEXT),
+                    ..StatusArgs::default()
+                },
+                hint: None,
+                kind: StatusKind::Error,
+            });
+            return false;
+        }
         self.set_edit(None);
         self.set_extend_mode(false);
         self.set_mode(Mode::Ready);

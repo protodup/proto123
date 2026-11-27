@@ -16,3 +16,6 @@ proto123-theme = { path = "../proto123-theme" }
 proto123-engine = { path = "../proto123-engine" }
 ratatui = { workspace = true }
 unicode-width = { workspace = true }
+
+[dev-dependencies]
+proto123-formula = { path = "../proto123-formula" }

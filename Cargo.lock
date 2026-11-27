@@ -818,6 +818,7 @@ version = "0.1.0"
 dependencies = [
  "proto123-coord",
  "proto123-engine",
+ "proto123-formula",
  "proto123-model",
  "proto123-theme",
  "proto123-value",

@@ -1,4 +1,4 @@
-use proto123_engine::{Command, Session, Then};
+use proto123_engine::{Command, HostKind, Session, Then};
 use proto123_theme::high_contrast;
 use proto123_tui::render;
 use ratatui::buffer::Buffer;
@@ -14,7 +14,7 @@ fn row_text(s: &Session, y: u16) -> String {
 }
 
 fn session_with(label: &str, at_col: u16) -> Session {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
     for _ in 0..at_col {
         s.dispatch(Command::NavMoveRelative { dcol: 1, drow: 0 });
@@ -50,7 +50,7 @@ fn long_label_is_cut_at_the_first_non_empty_neighbour() {
 
 #[test]
 fn oversized_number_never_shows_truncated_digits() {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
     s.dispatch(Command::CellBeginEntry('1'));
     for c in "23456789012".chars() {
@@ -63,7 +63,7 @@ fn oversized_number_never_shows_truncated_digits() {
 
 #[test]
 fn error_tokens_use_the_error_token_colour_and_the_error_status_too() {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
     s.dispatch(Command::CellBeginEntry('='));
     for c in "10/B1".chars() {
@@ -94,5 +94,72 @@ fn error_tokens_use_the_error_token_colour_and_the_error_status_too() {
         status.fg,
         ratatui::style::Color::Rgb(255, 255, 0),
         "error status colour"
+    );
+}
+
+fn one_cell(content: proto123_model::CellContent) -> Session {
+    use proto123_engine::Document;
+    use proto123_model::Workbook;
+    let mut wb = Workbook::new();
+    if let Some(sheet) = wb.sheet_mut(proto123_coord::SheetId(0)) {
+        sheet
+            .cells
+            .set_content(proto123_coord::CellAddr::ORIGIN, Some(content));
+    }
+    let mut s = Session::new(high_contrast(), HostKind::Native);
+    s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
+    s.replace_workbook(wb, Document::new());
+    s
+}
+
+#[test]
+fn control_characters_in_a_label_draw_as_spaces() {
+    let mut s = Session::new(high_contrast(), HostKind::Native);
+    s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
+    s.dispatch(Command::CellBeginEntry('\''));
+    for c in "a\tb".chars() {
+        s.dispatch(Command::CellEditInput(c));
+    }
+    s.dispatch(Command::CellCommitEdit(Then::Stay));
+    let text = row_text(&s, 3);
+    assert!(text.contains("a b"), "{text}");
+    assert!(!text.contains('\t'), "{text:?}");
+}
+
+#[test]
+fn a_boolean_result_shows_true_or_false() {
+    let s = one_cell(proto123_model::CellContent::Bool(true));
+    assert!(row_text(&s, 3).contains("TRUE"), "{}", row_text(&s, 3));
+}
+
+#[test]
+fn a_typed_date_shows_its_grid_text_and_the_control_line_tag() {
+    use proto123_model::CellContent;
+    use proto123_value::{NumKind, TypedNumber, format_iso_date, format_short_date};
+    let serial = 46_000.0;
+    let typed = TypedNumber::new(NumKind::Date, serial).expect("finite date");
+    let s = one_cell(CellContent::Typed(typed));
+    let grid = format_short_date(serial).expect("in range");
+    assert!(row_text(&s, 3).contains(&grid), "{}", row_text(&s, 3));
+    let control = row_text(&s, 0);
+    assert!(control.contains("(D)"), "{control}");
+    assert!(
+        control.contains(&format_iso_date(serial).expect("in range")),
+        "{control}"
+    );
+}
+
+#[test]
+fn a_protected_formula_shows_name_error_and_its_original_text_in_the_formula_bar() {
+    use proto123_formula::ProtectedFormula;
+    use proto123_model::CellContent;
+    let source = "of:=VLOOKUP(A1;B1:C2;2;0)".to_owned();
+    let protected = ProtectedFormula::new(source).expect("of: source");
+    let s = one_cell(CellContent::Protected(protected));
+    assert!(row_text(&s, 3).contains("#NAME?"), "{}", row_text(&s, 3));
+    assert!(
+        row_text(&s, 0).contains("=VLOOKUP(A1;B1:C2;2;0)"),
+        "{}",
+        row_text(&s, 0)
     );
 }

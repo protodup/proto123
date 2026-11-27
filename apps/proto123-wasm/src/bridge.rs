@@ -2,7 +2,7 @@
 //! arrives as raw primitives from `web/host.js` and is interpreted by the shared core.
 
 use crate::translate;
-use proto123_engine::{Command, Redraw, Session};
+use proto123_engine::{Command, HostKind, Redraw, Session};
 use proto123_theme::high_contrast;
 use proto123_tui::{CellMetrics, InputMapper, LayoutMap, RawKind, render};
 use ratatui::Terminal;
@@ -152,7 +152,7 @@ fn apply_resize(
 /// Starts the app inside `parent_id` at the given CSS size and device pixel ratio.
 #[wasm_bindgen]
 pub fn start(parent_id: &str, css_w: u32, css_h: u32, dpr: f64) -> Result<Option<String>, JsValue> {
-    let session = Session::new(high_contrast());
+    let session = Session::new(high_contrast(), HostKind::Web);
     let theme_metrics = session.theme().metrics;
     let (terminal, metrics, mismatch) =
         make_terminal(parent_id, (css_w, css_h), dpr, &theme_metrics)?;

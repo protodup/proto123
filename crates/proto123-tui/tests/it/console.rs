@@ -1,5 +1,5 @@
 use proto123_coord::{CellAddr, RefAddr};
-use proto123_engine::{Command, Session, Then};
+use proto123_engine::{Command, HostKind, Session, Then};
 use proto123_theme::{CapabilityProfile, GlyphSet, Theme, ThemeId, for_id};
 use proto123_tui::render;
 use ratatui::buffer::Buffer;
@@ -60,7 +60,7 @@ fn populate_states(theme: Theme) -> Vec<(String, Buffer)> {
     let mut frames = Vec::new();
 
     // 1. Grid with error token (#DIV/0!) and multi-cell selection + [EXT].
-    let mut s = Session::new(theme);
+    let mut s = Session::new(theme, HostKind::Native);
     s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
     s.dispatch(Command::CellBeginEntry('='));
     for c in "10/B1".chars() {

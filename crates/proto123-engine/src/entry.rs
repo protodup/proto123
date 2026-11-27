@@ -3,7 +3,7 @@
 
 use proto123_formula::{Flavour, Formula};
 use proto123_model::{Alignment, CellContent};
-use proto123_value::parse_plain_number;
+use proto123_value::{MAX_TEXT, parse_plain_number};
 
 /// A rejected entry: the character index in the buffer and whether the quote hint applies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,6 +11,15 @@ pub struct EntryError {
     pub pos: usize,
     /// True when the entry did not start with `=`, `+`, or `@`, so an apostrophe would fix it.
     pub quote_hint: bool,
+}
+
+/// True when `content` is text longer than `MAX_TEXT` code points (FR-063). A formula is bounded
+/// by the formula length limit, which is far below that, so only a label can exceed it.
+pub fn text_too_long(content: Option<&CellContent>) -> bool {
+    match content {
+        Some(CellContent::Label { text, .. }) => text.chars().take(MAX_TEXT + 1).count() > MAX_TEXT,
+        _ => false,
+    }
 }
 
 /// Classifies a committed buffer. `Ok(None)` means erase the cell.

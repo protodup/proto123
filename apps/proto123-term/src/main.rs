@@ -2,7 +2,7 @@
 //! rules live here; events are translated, mapped by `InputMapper`, and dispatched.
 
 use crossterm::event;
-use proto123_engine::{Command, Mode, Redraw, Session};
+use proto123_engine::{Command, HostKind, Mode, Redraw, Session};
 use proto123_term::args::{CliAction, USAGE, parse_args};
 use proto123_term::guard::TerminalGuard;
 use proto123_term::translate;
@@ -51,7 +51,7 @@ fn run(theme_override: Option<ThemeId>, glyphs_override: Option<GlyphSet>) -> io
     let term_env = std::env::var("TERM").ok();
     let colorterm_env = std::env::var("COLORTERM").ok();
     let profile = CapabilityProfile::detect(term_env.as_deref(), colorterm_env.as_deref());
-    let mut session = Session::new(profile.theme());
+    let mut session = Session::new(profile.theme(), HostKind::Native);
     if theme_override.is_some() || glyphs_override.is_some() {
         let id = theme_override.unwrap_or_else(|| session.theme().id);
         let glyphs = glyphs_override.or(Some(session.theme().glyphs));

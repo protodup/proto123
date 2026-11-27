@@ -15,6 +15,7 @@ impl Session {
         let after = delta.after_changes();
         let report = self.calc_mut().apply(&after);
         self.undo_mut().push(delta);
+        self.record_step();
         !report.changed_display.is_empty() || !report.evaluated.is_empty() || !after.is_empty()
     }
 
@@ -40,6 +41,7 @@ impl Session {
             return false;
         };
         self.calc_mut().apply(&delta.before_changes());
+        self.record_step();
         true
     }
 
@@ -57,6 +59,7 @@ impl Session {
             return false;
         };
         self.calc_mut().apply(&delta.after_changes());
+        self.record_step();
         true
     }
 }

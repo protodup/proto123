@@ -4,7 +4,7 @@
 pub mod scenarios;
 
 use proto123_coord::CellAddr;
-use proto123_engine::{Mode, Session};
+use proto123_engine::{HostKind, Mode, Session};
 use proto123_theme::high_contrast;
 use proto123_tui::{Button, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render};
 use ratatui::buffer::Buffer;
@@ -160,7 +160,7 @@ pub fn core_kinds(script: &str) -> Result<Vec<RawKind>, String> {
 
 /// Feeds raw events through `InputMapper` and `Session::dispatch` with an explicit theme.
 pub fn replay_with_theme(events: &[RawEvent], theme: proto123_theme::Theme) -> (Session, Snapshot) {
-    let mut session = Session::new(theme);
+    let mut session = Session::new(theme, HostKind::Native);
     let mut mapper = InputMapper::new(session.theme().metrics);
     let area = Rect::new(0, 0, 80, 24);
     let mut layout = LayoutMap::default();

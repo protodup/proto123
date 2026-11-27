@@ -131,9 +131,24 @@ pub fn render(session: &Session, area: Rect, buf: &mut Buffer) -> LayoutMap {
     let badge_x = area.right().saturating_sub(badge_w + 1);
     put(buf, area, badge_x, area.y, badge, style(tokens.badge));
 
+    // The type tag of a typed value sits just left of the mode badge while nothing is being
+    // typed (FR-034).
+    let tag = if session.edit().is_none() {
+        session.control_tag()
+    } else {
+        None
+    };
+    let tag_w = tag
+        .as_deref()
+        .map_or(0, |t| u16::try_from(t.chars().count()).unwrap_or(0) + 1);
+    let tag_x = badge_x.saturating_sub(tag_w);
+    if let Some(tag) = tag.as_deref() {
+        put(buf, area, tag_x, area.y, tag, style(tokens.control_line));
+    }
+
     let (content, caret) = control_text(session);
     let content_x = area.x + ADDRESS_BOX_WIDTH + 1;
-    let content_w = badge_x.saturating_sub(content_x + 1);
+    let content_w = tag_x.saturating_sub(content_x + 1);
     let content_rect = Rect::new(content_x, area.y, content_w, 1);
     put(
         buf,
@@ -496,6 +511,14 @@ fn draw_button(
     w
 }
 
+/// Text drawn on one grid line: each control character (a tab or a line break inside a label)
+/// becomes a space (research R17).
+fn control_as_space(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
+}
+
 /// The text a cell shows, its alignment, and how many columns it spans (`span` is a
 /// multiple of `col_w` when a label spills into empty neighbours; FR-005).
 fn cell_text(
@@ -508,7 +531,9 @@ fn cell_text(
 ) -> (String, Alignment, u16) {
     let width = usize::from(col_w);
     match value {
-        Value::Text(s) => {
+        Value::Text(raw) => {
+            let flat = control_as_space(raw);
+            let s = flat.as_str();
             let align = match session.calc().content(session.active_sheet(), addr) {
                 Some(CellContent::Label { align, .. }) => *align,
                 _ => Alignment::Left,
@@ -516,7 +541,7 @@ fn cell_text(
             let mut span = col_w;
             if align == Alignment::Left {
                 let mut next = visible_index + 1;
-                while UnicodeWidthStr::width(s.as_str()) > usize::from(span)
+                while UnicodeWidthStr::width(s) > usize::from(span)
                     && next < visible_cols
                     && addr.col() + u32::from(next - visible_index) <= MAX_COL
                 {

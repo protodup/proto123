@@ -2,9 +2,8 @@
 //! range prompts (Spec 002 data-model "Prompt").
 
 use crate::command::{CaretKey, PromptButton};
-use crate::session::{Mode, Session, Status, StatusArgs, StatusKind, Viewport};
+use crate::session::{Mode, Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
-use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, RefAddr, SheetId};
 use proto123_ops::Op;
 
@@ -198,7 +197,7 @@ fn parse_range_or_cell(text: &str) -> Option<CellRange> {
 
 impl Session {
     pub(crate) fn file_new_workbook(&mut self) -> bool {
-        if self.calc().workbook().is_empty() {
+        if !self.document().unsaved {
             self.reset_workbook();
             return false;
         }
@@ -208,19 +207,6 @@ impl Session {
         }));
         self.set_mode(Mode::Dialog);
         false
-    }
-
-    fn reset_workbook(&mut self) {
-        *self.calc_mut() = CalcBook::new();
-        self.undo_mut().clear();
-        self.set_active_raw(CellAddr::ORIGIN);
-        self.set_anchor(None);
-        self.set_extend_mode(false);
-        self.set_viewport(Viewport { left: 0, top: 0 }.left, 0);
-        self.set_edit(None);
-        self.set_prompt(None);
-        self.set_menu(None);
-        self.set_mode(Mode::Ready);
     }
 
     /// Opens a single-line text prompt with `initial` text and the caret at its end.

@@ -2,14 +2,26 @@
 
 use crate::announce::build_announcement;
 use crate::command::Command;
+use crate::document::Document;
+use crate::io::{Intent, Pending};
 use crate::menu::MenuState;
 use crate::point::PointState;
 use crate::prompt::Prompt;
+use crate::sheets::SavedViews;
 use crate::strings::{StringKey, fill, text};
 use proto123_calc::{CalcBook, FIRST_SHEET};
 use proto123_coord::{CellAddr, CellRange, SheetId};
+use proto123_model::CellContent;
 use proto123_ops::UndoStack;
 use proto123_theme::{GlyphSet, Theme, ThemeId, for_id};
+
+/// Which front end runs the session. The core behaves the same on both; only the I/O the host
+/// performs differs (contracts/host-io.md, FR-051).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostKind {
+    Web,
+    Native,
+}
 
 /// Interaction modes (FR-017). Exactly one is active.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,8 +147,14 @@ pub struct Outcome {
 
 #[derive(Clone, Debug)]
 pub struct Session {
+    host: HostKind,
     calc: CalcBook,
     undo: UndoStack,
+    pub(crate) doc: Document,
+    /// The sheet keyboard entry, the grid, and the status line act on. `active`, `anchor`, and
+    /// `viewport` are its view; other sheets' views wait in `views` (FR-002).
+    sheet: SheetId,
+    views: SavedViews,
     mode: Mode,
     active: CellAddr,
     anchor: Option<CellAddr>,
@@ -151,13 +169,22 @@ pub struct Session {
     status: Option<Status>,
     theme: Theme,
     announce: Option<String>,
+    /// Requests queued for the host, drained by `take_effects` (contracts/host-io.md §1).
+    pub(crate) intents: Vec<Intent>,
+    pub(crate) pending: Option<Pending>,
+    pub(crate) next_token: u64,
+    pub(crate) last_pick_token: Option<u64>,
 }
 
 impl Session {
-    pub fn new(theme: Theme) -> Self {
+    pub fn new(theme: Theme, host: HostKind) -> Self {
         Self {
+            host,
             calc: CalcBook::new(),
             undo: UndoStack::new(),
+            doc: Document::new(),
+            sheet: FIRST_SHEET,
+            views: SavedViews::new(),
             mode: Mode::Ready,
             active: CellAddr::ORIGIN,
             anchor: None,
@@ -171,17 +198,32 @@ impl Session {
             status: None,
             theme,
             announce: None,
+            intents: Vec::new(),
+            pending: None,
+            next_token: 0,
+            last_pick_token: None,
         }
+    }
+
+    pub fn host_kind(&self) -> HostKind {
+        self.host
     }
 
     pub fn calc(&self) -> &CalcBook {
         &self.calc
     }
 
-    /// The sheet keyboard entry, the grid, and the status line act on. Always the first sheet
-    /// until per-sheet views land (Spec 002 T034).
+    /// The sheet keyboard entry, the grid, and the status line act on.
     pub fn active_sheet(&self) -> SheetId {
-        FIRST_SHEET
+        self.sheet
+    }
+
+    /// The control-line format tag of the active cell's typed value (FR-034), e.g. `(D)`.
+    pub fn control_tag(&self) -> Option<String> {
+        match self.calc.content(self.sheet, self.active)? {
+            CellContent::Typed(t) => Some(t.tag()),
+            _ => None,
+        }
     }
 
     pub fn mode(&self) -> Mode {
@@ -344,6 +386,13 @@ impl Session {
             Command::PromptSubmit => cells_changed = self.prompt_submit(),
             Command::PromptCancel => self.prompt_cancel(),
             Command::PromptFocus(btn) => self.prompt_focus(btn),
+            Command::IoLoaded { token, .. } | Command::IoWritten { token, .. } => {
+                self.io_succeeded(token)
+            }
+            Command::IoPushed { token, result } => self.io_pushed(token, result),
+            Command::IoFailed { token, error } => self.io_failed(token, error),
+            Command::IoPickerCancelled { token } => self.picker_cancelled(token),
+            Command::IoCancel => self.io_cancel(),
         }
         if self.theme != prev_theme {
             full = true;
@@ -440,6 +489,35 @@ impl Session {
 
     pub(crate) fn calc_mut(&mut self) -> &mut CalcBook {
         &mut self.calc
+    }
+
+    pub(crate) fn views_mut(&mut self) -> &mut SavedViews {
+        &mut self.views
+    }
+
+    pub(crate) fn set_active_sheet_raw(&mut self, id: SheetId) {
+        self.sheet = id;
+    }
+
+    /// Returns the cursor, selection, scroll, and any open editor or menu to their start state
+    /// on the first sheet. Used when the whole workbook is replaced.
+    pub(crate) fn reset_view(&mut self) {
+        self.sheet = self
+            .calc
+            .workbook()
+            .sheets()
+            .first()
+            .map_or(FIRST_SHEET, |s| s.id);
+        self.views.clear();
+        self.mode = Mode::Ready;
+        self.active = CellAddr::ORIGIN;
+        self.anchor = None;
+        self.extend_mode = false;
+        self.viewport = Viewport { left: 0, top: 0 };
+        self.edit = None;
+        self.menu = None;
+        self.root_hover = None;
+        self.prompt = None;
     }
 
     pub(crate) fn undo_mut(&mut self) -> &mut UndoStack {

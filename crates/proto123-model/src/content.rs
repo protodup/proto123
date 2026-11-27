@@ -29,14 +29,17 @@ pub enum CellContent {
 }
 
 impl CellContent {
-    /// The value of a constant. `None` for formulas, which are computed by the calc layer.
+    /// The fixed value of a cell that is not calculated. `None` for formulas, which the calc layer
+    /// computes.
     pub fn constant_value(&self) -> Option<Value> {
         match self {
             Self::Number(n) => Some(Value::Number(*n)),
             Self::Label { text, .. } => Some(Value::Text(text.clone())),
             Self::Bool(b) => Some(Value::Bool(*b)),
             Self::Typed(t) => Some(Value::Typed(*t)),
-            Self::Formula(_) | Self::Protected(_) => None,
+            // A protected formula is never calculated: it always shows its fixed error (FR-054).
+            Self::Protected(p) => Some(p.value()),
+            Self::Formula(_) => None,
         }
     }
 

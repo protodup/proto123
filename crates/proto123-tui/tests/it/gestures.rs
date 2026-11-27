@@ -1,5 +1,5 @@
 use proto123_coord::{CellAddr, CellRange, RefAddr};
-use proto123_engine::{Command, Mode, Session, StringKey, text};
+use proto123_engine::{Command, HostKind, Mode, Session, StringKey, text};
 use proto123_theme::high_contrast;
 use proto123_tui::{
     Button, HitTarget, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render,
@@ -17,7 +17,7 @@ fn range(s: &str) -> CellRange {
 }
 
 fn setup() -> (Session, InputMapper, LayoutMap) {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     let mut mapper = InputMapper::new(s.theme().metrics);
     let area = Rect::new(0, 0, 80, 24);
     let mut layout = LayoutMap::default();

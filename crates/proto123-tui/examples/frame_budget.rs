@@ -3,7 +3,7 @@
 //! for arrow, click, drag, and wheel events using `ratatui::backend::TestBackend`.
 
 use proto123_coord::CellAddr;
-use proto123_engine::{Command, Redraw, Session, Then};
+use proto123_engine::{Command, HostKind, Redraw, Session, Then};
 use proto123_theme::high_contrast;
 use proto123_tui::{Button, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render};
 use ratatui::Terminal;
@@ -11,7 +11,7 @@ use ratatui::backend::TestBackend;
 use std::time::{Duration, Instant};
 
 fn build_reference_session() -> Session {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     for row in 0..5_000u32 {
         if let Some(a) = CellAddr::new(0, row) {
             s.dispatch(Command::NavSelectCell(a));

@@ -5,7 +5,11 @@ mod common;
 #[cfg(test)]
 mod diagnostics;
 #[cfg(test)]
+mod document;
+#[cfg(test)]
 mod entry;
+#[cfg(test)]
+mod io;
 #[cfg(test)]
 mod menu;
 #[cfg(test)]
@@ -14,5 +18,7 @@ mod menu_flow;
 mod nav;
 #[cfg(test)]
 mod range;
+#[cfg(test)]
+mod sheets;
 #[cfg(test)]
 mod status;

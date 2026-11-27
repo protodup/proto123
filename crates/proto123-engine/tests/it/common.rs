@@ -1,9 +1,9 @@
 use proto123_coord::{CellAddr, RefAddr};
-use proto123_engine::{Command, Session, Then};
+use proto123_engine::{Command, HostKind, Session, Then};
 use proto123_theme::high_contrast;
 
 pub fn session() -> Session {
-    Session::new(high_contrast())
+    Session::new(high_contrast(), HostKind::Native)
 }
 
 pub fn addr(text: &str) -> CellAddr {

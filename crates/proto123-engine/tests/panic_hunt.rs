@@ -5,9 +5,10 @@
 
 #[cfg(test)]
 mod hunt {
-    use proto123_coord::{CellAddr, MAX_COL, MAX_ROW};
+    use proto123_coord::{CellAddr, MAX_COL, MAX_ROW, SheetId};
     use proto123_engine::{
-        CaretKey, Command, CommandId, HomeKind, PromptButton, REGISTRY, Session, Then,
+        CaretKey, Command, CommandId, HomeKind, HostKind, IoError, PromptButton, REGISTRY, Session,
+        TextKind, Then,
     };
     use proto123_theme::{GlyphSet, GridMetrics, ThemeId, high_contrast};
     use proto123_tui::{Button, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render};
@@ -170,7 +171,7 @@ mod hunt {
     /// Runs `steps` random key/pointer/menu/prompt/resize events, checking no panic occurs.
     fn sweep(seed: u64, steps: usize) {
         let mut rng = Lcg(seed);
-        let mut session = Session::new(high_contrast());
+        let mut session = Session::new(high_contrast(), HostKind::Native);
         let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
         let mut area = Rect::new(0, 0, 80, 24);
         let mut layout = LayoutMap::default();
@@ -189,7 +190,7 @@ mod hunt {
 
     /// Typed hostile texts: deep nesting, very long formulas, and grid-edge references.
     fn typed(texts: &[String]) {
-        let mut session = Session::new(high_contrast());
+        let mut session = Session::new(high_contrast(), HostKind::Native);
         let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
         let area = Rect::new(0, 0, 80, 24);
         let mut layout = LayoutMap::default();
@@ -251,7 +252,7 @@ mod hunt {
     #[test]
     #[ignore = "hostile-input sweep; run with --ignored"]
     fn grid_limit_and_all_registered_commands_never_panic() {
-        let mut s = Session::new(high_contrast());
+        let mut s = Session::new(high_contrast(), HostKind::Native);
         let far = CellAddr::new(MAX_COL, MAX_ROW).unwrap_or(CellAddr::ORIGIN);
         let commands = [
             Command::NavSelectCell(far),
@@ -328,6 +329,31 @@ mod hunt {
             Command::MenuTrigger('V'),
             Command::MenuBack,
             Command::MenuClose,
+            Command::PromptCaretAt(usize::MAX),
+            Command::IoLoaded {
+                token: u64::MAX,
+                name: "\u{0}\u{1b}[2J".to_owned(),
+                bytes: vec![0xff, 0x00, 0x50],
+                resolved: Some("../../etc/x".to_owned()),
+            },
+            Command::IoFailed {
+                token: 0,
+                error: IoError::Http { status: u16::MAX },
+            },
+            Command::IoWritten {
+                token: 1,
+                resolved_path: String::new(),
+            },
+            Command::IoPushed {
+                token: 2,
+                result: Err("x".repeat(10_000)),
+            },
+            Command::IoPickerCancelled { token: 3 },
+            Command::IoCancel,
+            Command::PromptOpenText {
+                kind: TextKind::SheetName(SheetId(u32::MAX)),
+                initial: "x".repeat(300),
+            },
         ];
         let mut seen: HashSet<CommandId> = HashSet::new();
         for command in commands {

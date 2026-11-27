@@ -3,27 +3,33 @@
 
 mod announce;
 mod command;
+pub mod document;
 mod edit;
 mod entry;
 mod history;
+pub mod io;
 pub mod menu;
 pub mod menu_catalog;
 mod nav;
 mod point;
 mod prompt;
 mod session;
+pub mod sheets;
 mod strings;
 
 pub use command::{
     CaretKey, Command, CommandId, CommandSpec, HomeKind, PromptButton, REGISTRY, Then,
 };
+pub use document::{Document, Source, SourceFormat};
 pub use entry::{EntryError, classify_entry};
+pub use io::{Effect, FetchMode, Intent, IoError, Pending, PendingKind, UtcMillis};
 pub use menu::MenuState;
 pub use menu_catalog::{CATALOG, MenuKind, MenuNode};
 pub use point::{PointState, is_point_eligible};
 pub use prompt::{ConfirmKind, Continuation, Prompt, RangePromptKind, TextKind};
 pub use session::{
-    DETAIL_MAX_CHARS, EditState, Mode, Outcome, Redraw, Session, Status, StatusArgs, StatusKind,
-    Viewport,
+    DETAIL_MAX_CHARS, EditState, HostKind, Mode, Outcome, Redraw, Session, Status, StatusArgs,
+    StatusKind, Viewport,
 };
+pub use sheets::SheetView;
 pub use strings::{StringKey, fill, text};

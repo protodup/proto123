@@ -124,3 +124,38 @@ fn plain_number_classification() {
     }
     assert_eq!(classify_entry(""), Ok(None));
 }
+
+fn label_of(len: usize) -> String {
+    std::iter::repeat_n('a', len).collect()
+}
+
+#[test]
+fn a_text_entry_of_exactly_the_limit_is_accepted() {
+    let mut s = session();
+    s.dispatch(Command::CellBeginEntry('\''));
+    for c in label_of(proto123_value::MAX_TEXT).chars() {
+        s.dispatch(Command::CellEditInput(c));
+    }
+    s.dispatch(Command::CellCommitEdit(Then::Stay));
+    assert_eq!(s.mode(), Mode::Ready);
+    assert!(s.status().is_none());
+}
+
+#[test]
+fn a_text_entry_one_past_the_limit_is_refused_and_the_editor_stays_open() {
+    let mut s = session();
+    s.dispatch(Command::CellBeginEntry('\''));
+    for c in label_of(proto123_value::MAX_TEXT + 1).chars() {
+        s.dispatch(Command::CellEditInput(c));
+    }
+    let typed = s.edit().map(|e| e.buffer.clone());
+    s.dispatch(Command::CellCommitEdit(Then::Stay));
+    assert_eq!(s.mode(), Mode::Label, "the editor stays open");
+    assert_eq!(s.edit().map(|e| e.buffer.clone()), typed, "nothing is lost");
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Empty);
+    let status = s.status().map(|st| st.message());
+    assert_eq!(
+        status.as_deref(),
+        Some("Text is longer than 32767 characters; shorten it to enter it")
+    );
+}

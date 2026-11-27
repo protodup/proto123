@@ -42,6 +42,10 @@ pub enum StringKey {
     DiagMoveOutOfGrid,
     DiagFontMetricsMismatch,
     StatusNothingToUndo,
+    StatusIoFailed,
+    StatusLoadCancelled,
+    StatusPushFailed,
+    DiagTextTooLong,
     StatusNothingToRedo,
     StatusExt,
     PromptCopySource,
@@ -115,6 +119,12 @@ pub fn text(key: StringKey) -> &'static str {
             "Canvas font metrics differ from theme tokens; pointer mapping adjusted"
         }
         StringKey::StatusNothingToUndo => "Nothing to undo",
+        StringKey::StatusIoFailed => "File operation failed: {code}",
+        StringKey::StatusLoadCancelled => "Loading cancelled",
+        StringKey::StatusPushFailed => "Push to the server failed: {detail}",
+        StringKey::DiagTextTooLong => {
+            "Text is longer than {limit} characters; shorten it to enter it"
+        }
         StringKey::StatusNothingToRedo => "Nothing to redo",
         StringKey::StatusExt => "[EXT]",
         StringKey::PromptCopySource => "Copy source range:",

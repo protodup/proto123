@@ -1,6 +1,7 @@
 //! Command registry (contracts/commands.md). `CommandId` names every state change;
 //! `Command` carries its parameters into `Session::dispatch`.
 
+use crate::io::IoError;
 use proto123_coord::CellAddr;
 use proto123_theme::{GlyphSet, ThemeId};
 
@@ -45,6 +46,12 @@ pub enum CommandId {
     PromptSubmit,
     PromptCancel,
     PromptFocus,
+    IoLoaded,
+    IoFailed,
+    IoWritten,
+    IoPushed,
+    IoPickerCancelled,
+    IoCancel,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -247,6 +254,36 @@ pub const REGISTRY: &[CommandSpec] = &[
         name: "prompt.focus",
         undoable: false,
     },
+    CommandSpec {
+        id: CommandId::IoLoaded,
+        name: "io.loaded",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::IoFailed,
+        name: "io.failed",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::IoWritten,
+        name: "io.written",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::IoPushed,
+        name: "io.pushed",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::IoPickerCancelled,
+        name: "io.pickerCancelled",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::IoCancel,
+        name: "io.cancel",
+        undoable: false,
+    },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -361,6 +398,32 @@ pub enum Command {
     PromptSubmit,
     PromptCancel,
     PromptFocus(PromptButton),
+    /// A successful load: the file's bytes, its base name, and its absolute path when the host
+    /// has one (contracts/host-io.md §3).
+    IoLoaded {
+        token: u64,
+        name: String,
+        bytes: Vec<u8>,
+        resolved: Option<String>,
+    },
+    IoFailed {
+        token: u64,
+        error: IoError,
+    },
+    IoWritten {
+        token: u64,
+        resolved_path: String,
+    },
+    /// `Err` carries the host's push message, already cut to 200 characters (R25).
+    IoPushed {
+        token: u64,
+        result: Result<(), String>,
+    },
+    IoPickerCancelled {
+        token: u64,
+    },
+    /// Cancels the pending fetch (`Esc`).
+    IoCancel,
 }
 
 impl Command {
@@ -406,6 +469,12 @@ impl Command {
             Self::PromptSubmit => CommandId::PromptSubmit,
             Self::PromptCancel => CommandId::PromptCancel,
             Self::PromptFocus(_) => CommandId::PromptFocus,
+            Self::IoLoaded { .. } => CommandId::IoLoaded,
+            Self::IoFailed { .. } => CommandId::IoFailed,
+            Self::IoWritten { .. } => CommandId::IoWritten,
+            Self::IoPushed { .. } => CommandId::IoPushed,
+            Self::IoPickerCancelled { .. } => CommandId::IoPickerCancelled,
+            Self::IoCancel => CommandId::IoCancel,
         }
     }
 }

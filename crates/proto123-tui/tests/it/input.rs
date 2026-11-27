@@ -1,5 +1,5 @@
 use proto123_coord::{CellAddr, RefAddr};
-use proto123_engine::{CaretKey, Command, Session, Then};
+use proto123_engine::{CaretKey, Command, HostKind, Session, Then};
 use proto123_theme::{GridMetrics, high_contrast};
 use proto123_tui::{InputMapper, Key, Mods, RawEvent, RawKind, render};
 use ratatui::buffer::Buffer;
@@ -17,7 +17,7 @@ fn event(kind: RawKind) -> RawEvent {
 }
 
 fn ready_session() -> (Session, proto123_tui::LayoutMap) {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     let area = Rect::new(0, 0, 80, 24);
     let mut buf = Buffer::empty(area);
     let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
@@ -80,7 +80,7 @@ fn nothing_mutates_below_the_minimum_size() {
 
 #[test]
 fn resize_passes_through_as_visible_grid_size() {
-    let s = Session::new(high_contrast());
+    let s = Session::new(high_contrast(), HostKind::Native);
     let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
     let cmds = mapper.map(
         event(RawKind::Resize { cols: 80, rows: 24 }),

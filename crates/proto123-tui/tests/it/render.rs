@@ -1,5 +1,5 @@
 use proto123_coord::{CellAddr, RefAddr};
-use proto123_engine::{Command, Session, Then};
+use proto123_engine::{Command, HostKind, Session, Then};
 use proto123_theme::high_contrast;
 use proto123_tui::{HitTarget, LayoutMap, render};
 use ratatui::buffer::Buffer;
@@ -24,7 +24,7 @@ fn addr(s: &str) -> CellAddr {
 }
 
 fn sized_session() -> Session {
-    let mut s = Session::new(high_contrast());
+    let mut s = Session::new(high_contrast(), HostKind::Native);
     s.dispatch(Command::SessionResize { cols: 8, rows: 20 });
     s
 }
