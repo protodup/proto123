@@ -1,0 +1,48 @@
+# Expected cells of classify.csv and classify.tsv after load (FR-031).
+sheets classify
+cell classify!A1 text left "field"
+cell classify!A2 text left "number"
+cell classify!A3 text left "zero"
+cell classify!A4 text left "decimal"
+cell classify!A5 text left "negative"
+cell classify!A6 text left "leading zero"
+cell classify!A7 text left "percent"
+cell classify!A8 text left "date"
+cell classify!A9 text left "date-time"
+cell classify!A10 text left "time"
+cell classify!A11 text left "boolean upper"
+cell classify!A12 text left "boolean lower"
+cell classify!A13 text left "formula"
+cell classify!A14 text left "unparsed formula"
+cell classify!A15 text left "apostrophe"
+cell classify!A16 text left "quoted"
+cell classify!A17 text left "padded number"
+cell classify!A18 text left "padded date"
+cell classify!A19 text left "text"
+cell classify!A20 text left "leading digit"
+cell classify!A21 text left "multi-line"
+cell classify!A22 text left "invalid calendar"
+cell classify!A23 text left "empty field"
+cell classify!B1 text left "sample"
+cell classify!B2 number 42
+cell classify!B3 number 0
+cell classify!B4 number 0.5
+cell classify!B5 number -3.25
+cell classify!B6 text left "007"
+cell classify!B7 typed percent 25%
+cell classify!B8 typed date 2026-11-27
+cell classify!B9 typed datetime 2026-11-27T10:30
+cell classify!B10 typed time 10:30
+cell classify!B11 bool TRUE
+cell classify!B12 bool FALSE
+cell classify!B13 formula "=B2+B3*2" -> number 42
+cell classify!B14 text left "=1+"
+cell classify!B15 text left "x"
+cell classify!B16 text left "a \"b\", c"
+cell classify!B17 number 42
+cell classify!B18 typed date 2026-11-27
+cell classify!B19 text left "plain words"
+cell classify!B20 text left "2nd place"
+cell classify!B21 text left "line one\nline two"
+cell classify!B22 text left "2026-02-30"
+warning left-out "" protected 0 values 0 csv-unparsed 1

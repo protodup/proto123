@@ -873,6 +873,7 @@ dependencies = [
  "chrono",
  "proto123-calc",
  "proto123-coord",
+ "proto123-csv",
  "proto123-formula",
  "proto123-model",
  "proto123-ods",

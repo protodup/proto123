@@ -8,7 +8,9 @@ use crate::write::MIMETYPE;
 use chrono::{NaiveDate, NaiveDateTime};
 use proto123_coord::{CellAddr, MAX_COL, SheetId};
 use proto123_formula::{Formula, OfError, ProtectedFormula, parse_of};
-use proto123_model::{Alignment, CellContent, ColWidth, ColumnRun, Workbook, Worksheet, fold_name};
+use proto123_model::{
+    Alignment, CellContent, ColWidth, ColumnRun, Workbook, Worksheet, fold_name, left_label_prefix,
+};
 use proto123_package::{
     Budget, Event, GuardedReader, LeftOut, LoadReport, Loaded, LimitKind, Package, PackageError,
     ReadLimits, Start,
@@ -604,7 +606,7 @@ impl<'a> Builder<'a> {
                 let text = cell.paragraphs.join("\n");
                 Ok((!text.is_empty()).then(|| CellContent::Label {
                     align: Alignment::Left,
-                    prefix: left_prefix(&text),
+                    prefix: left_label_prefix(&text),
                     text,
                 }))
             }
@@ -657,7 +659,7 @@ impl<'a> Builder<'a> {
                 let prefix = match align {
                     Alignment::Right => Some('"'),
                     Alignment::Center => Some('^'),
-                    Alignment::Left => left_prefix(&text),
+                    Alignment::Left => left_label_prefix(&text),
                 };
                 Ok(Some(CellContent::Label { text, align, prefix }))
             }
@@ -684,15 +686,6 @@ fn shifted(content: &CellContent, across: u32, down: u32) -> CellContent {
             formula.shifted(i64::from(across), i64::from(down)),
         ),
         other => other.clone(),
-    }
-}
-
-/// The alignment prefix a left-aligned label needs to read back as text (research R16).
-fn left_prefix(text: &str) -> Option<char> {
-    match text.chars().next() {
-        Some(c) if c.is_ascii_digit() || "-+.=@'\"^".contains(c) => Some('\''),
-        None => Some('\''),
-        _ => None,
     }
 }
 

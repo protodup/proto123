@@ -1,0 +1,24 @@
+field	sample
+number	42
+zero	0
+decimal	0.5
+negative	-3.25
+leading zero	007
+percent	25%
+date	2026-11-27
+date-time	2026-11-27 10:30
+time	10:30
+boolean upper	TRUE
+boolean lower	false
+formula	=B2+B3*2
+unparsed formula	=1+
+apostrophe	'x
+quoted	"a ""b"", c"
+padded number	"  42  "
+padded date	" 2026-11-27 "
+text	plain words
+leading digit	2nd place
+multi-line	"line one
+line two"
+invalid calendar	2026-02-30
+empty field	

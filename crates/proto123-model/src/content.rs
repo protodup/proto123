@@ -83,3 +83,14 @@ impl CellContent {
         }
     }
 }
+
+/// The alignment prefix a left-aligned label needs to read back as text (research R16). A label
+/// starting with a digit, a sign, or a prefix character would otherwise read as another kind of
+/// content, so the formula bar shows `'` in front of it.
+pub fn left_label_prefix(text: &str) -> Option<char> {
+    match text.chars().next() {
+        Some(c) if c.is_ascii_digit() || "-+.=@'\"^".contains(c) => Some('\''),
+        None => Some('\''),
+        _ => None,
+    }
+}

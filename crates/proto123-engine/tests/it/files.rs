@@ -9,7 +9,7 @@ use proto123_engine::{
     Command, ConfirmKind, Effect, HostKind, IoError, Prompt, PromptButton, Session, Source,
     SourceFormat, StringKey, TextKind, Then, UtcMillis,
 };
-use proto123_model::{CellContent, Workbook};
+use proto123_model::{Alignment, CellContent, Workbook};
 use proto123_theme::high_contrast;
 
 const NOW: UtcMillis = UtcMillis(1_700_000_000_000);
@@ -438,4 +438,88 @@ fn a_reversed_across_sheet_span_loads_in_tab_order() {
         panic!("A1 is a formula after the load");
     };
     assert_eq!(f.canonical, "=SUM(Jan:Mar!B2)");
+}
+
+/// The content of `a1` on the first sheet, if the cell is populated.
+fn content_at(s: &Session, a1: &str) -> Option<CellContent> {
+    s.calc()
+        .workbook()
+        .sheets()
+        .first()
+        .and_then(|sheet| sheet.cells.cell(addr(a1)))
+        .map(|cell| cell.content.clone())
+}
+
+#[test]
+fn a_csv_file_loads_as_one_sheet_named_after_it_and_saves_as_ods() {
+    let mut s = session();
+    open_native(&mut s, "classify.csv", b"number,42\nlabel,x\n".to_vec());
+    assert_eq!(s.document().format, SourceFormat::Csv);
+    assert_eq!(s.document().name, "classify");
+    assert_eq!(s.document().proposed_ods_name(), "classify.ods");
+    let sheets = s.calc().workbook().sheets();
+    assert_eq!(sheets.len(), 1);
+    assert_eq!(sheets[0].name, "classify");
+    assert_eq!(content_at(&s, "B1"), Some(CellContent::Number(42.0)));
+    assert!(matches!(content_at(&s, "B2"), Some(CellContent::Label { text, .. }) if text == "x"));
+    assert!(
+        s.status()
+            .is_some_and(|st| st.key == StringKey::StatusLoaded)
+    );
+}
+
+#[test]
+fn tsv_and_tab_files_split_on_tabs_whatever_the_extension_case() {
+    for name in ["data.TSV", "data.tab"] {
+        let mut s = session();
+        open_native(&mut s, name, b"a\tb,c\n".to_vec());
+        assert_eq!(s.document().format, SourceFormat::Tsv, "{name}");
+        assert!(
+            matches!(content_at(&s, "A1"), Some(CellContent::Label { text, align: Alignment::Left, .. }) if text == "a")
+        );
+        assert!(
+            matches!(content_at(&s, "B1"), Some(CellContent::Label { text, .. }) if text == "b,c")
+        );
+    }
+}
+
+#[test]
+fn a_formula_that_does_not_parse_loads_as_text_and_the_warning_names_it() {
+    let mut s = session();
+    open_native(&mut s, "notes.csv", b"=1+\n".to_vec());
+    let status = s.status().expect("a load status");
+    assert_eq!(status.key, StringKey::StatusLoadedWithWarning);
+    assert!(status.args.kinds.contains(&StringKey::LeftOutCsvUnparsed));
+    assert!(matches!(content_at(&s, "A1"), Some(CellContent::Label { text, .. }) if text == "=1+"));
+}
+
+#[test]
+fn a_rejected_csv_names_its_line_and_leaves_the_workbook_alone() {
+    let mut s = session();
+    commit_value(&mut s, "7");
+    let before = encode(s.calc().workbook(), NOW);
+    let (can_undo, unsaved) = (s.can_undo(), s.document().unsaved);
+
+    s.dispatch(Command::FileOpen);
+    s.dispatch(Command::PromptFocus(PromptButton::Yes));
+    s.dispatch(Command::PromptSubmit);
+    type_prompt(&mut s, "bad.csv");
+    s.dispatch(Command::PromptSubmit);
+    let token = token_of(&only_effect(&mut s));
+    s.dispatch(Command::IoLoaded {
+        token,
+        name: "bad.csv".to_owned(),
+        bytes: b"a,b\n\"open\nmore".to_vec(),
+        resolved: None,
+    });
+
+    let status = s.status().expect("the rejection is shown");
+    assert_eq!(status.key, StringKey::StatusCsvUnterminatedQuote);
+    assert_eq!(status.args.line, Some(2));
+    assert_eq!(
+        encode(s.calc().workbook(), NOW),
+        before,
+        "the workbook is untouched"
+    );
+    assert_eq!((s.can_undo(), s.document().unsaved), (can_undo, unsaved));
 }

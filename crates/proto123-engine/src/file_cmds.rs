@@ -9,6 +9,7 @@ use crate::prompt::{ConfirmKind, Continuation, Prompt, TextKind};
 use crate::session::{HostKind, Mode, Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
 use crate::url::{Url, UrlError};
+use proto123_csv::{CsvError, CsvErrorKind};
 use proto123_package::{LeftOut, LoadReport};
 
 impl Session {
@@ -575,9 +576,11 @@ fn load_error_status(name: &str, error: &FileError) -> Status {
             Kind::BinaryXlsx | Kind::LegacyBinary => StringKey::StatusLoadBinaryWorkbook,
             Kind::Encrypted => StringKey::StatusLoadEncrypted,
             Kind::NotPackage => StringKey::StatusLoadNotPackage,
-            Kind::Csv | Kind::Tsv => StringKey::StatusLoadCsvNotYet,
+            // `files::decode` reads CSV and TSV, so these kinds never reach this status.
+            Kind::Csv | Kind::Tsv => StringKey::StatusLoadUnsupported,
             Kind::OtherZip | Kind::Ods => StringKey::StatusLoadUnsupported,
         },
+        FileError::Csv(csv) => return csv_error_status(name, csv),
         FileError::Ods(OdsError::NotSpreadsheet { .. }) => StringKey::StatusLoadNotSpreadsheet,
         FileError::Ods(OdsError::EncryptedPackage | OdsError::Package(PackageError::Encrypted)) => {
             StringKey::StatusLoadEncrypted
@@ -598,6 +601,29 @@ fn load_error_status(name: &str, error: &FileError) -> Status {
     }
 }
 
+/// The status for a CSV or TSV file rejected at a line (FR-063, US6 scenario 6).
+fn csv_error_status(name: &str, error: &CsvError) -> Status {
+    let key = match error.kind {
+        CsvErrorKind::UnterminatedQuote => StringKey::StatusCsvUnterminatedQuote,
+        CsvErrorKind::InvalidUtf8 => StringKey::StatusCsvInvalidUtf8,
+        CsvErrorKind::TooManyRows => StringKey::StatusCsvTooManyRows,
+        CsvErrorKind::TooManyColumns => StringKey::StatusCsvTooManyColumns,
+        CsvErrorKind::TextTooLong => StringKey::StatusCsvTextTooLong,
+        CsvErrorKind::TooManyCells => StringKey::StatusCsvTooManyCells,
+        CsvErrorKind::InputTooLarge => StringKey::StatusCsvInputTooLarge,
+    };
+    Status {
+        key,
+        args: StatusArgs {
+            name: Some(name.to_owned()),
+            line: Some(usize::try_from(error.line).unwrap_or(usize::MAX)),
+            ..StatusArgs::default()
+        },
+        hint: None,
+        kind: StatusKind::Error,
+    }
+}
+
 /// The warning kinds of a load, in the fixed order of the report (research R19, R25).
 fn left_out_kinds(report: &LoadReport) -> Vec<StringKey> {
     let mut kinds: Vec<StringKey> = report
@@ -610,6 +636,9 @@ fn left_out_kinds(report: &LoadReport) -> Vec<StringKey> {
     }
     if report.formulas_as_values > 0 {
         kinds.push(StringKey::LeftOutValuesKept);
+    }
+    if report.unparsed_csv_formulas > 0 {
+        kinds.push(StringKey::LeftOutCsvUnparsed);
     }
     kinds
 }

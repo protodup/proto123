@@ -58,7 +58,14 @@ pub enum StringKey {
     StatusCrossOriginRefused,
     StatusLoadNotPackage,
     StatusLoadXlsxNotYet,
-    StatusLoadCsvNotYet,
+    StatusCsvUnterminatedQuote,
+    StatusCsvInvalidUtf8,
+    StatusCsvTooManyRows,
+    StatusCsvTooManyColumns,
+    StatusCsvTextTooLong,
+    StatusCsvTooManyCells,
+    StatusCsvInputTooLarge,
+    LeftOutCsvUnparsed,
     StatusLoadMacroWorkbook,
     StatusLoadBinaryWorkbook,
     DiagUrlMalformed,
@@ -216,9 +223,24 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::StatusLoadXlsxNotYet => {
             "{name} is an .xlsx workbook, which this version cannot open yet"
         }
-        StringKey::StatusLoadCsvNotYet => {
-            "{name} is a CSV or TSV file, which this version cannot open yet"
+        StringKey::StatusCsvUnterminatedQuote => {
+            "{name}: the quoted field that starts on line {line} is never closed"
         }
+        StringKey::StatusCsvInvalidUtf8 => "{name}: line {line} is not valid UTF-8 text",
+        StringKey::StatusCsvTooManyRows => {
+            "{name}: line {line} is past the last row a sheet can hold"
+        }
+        StringKey::StatusCsvTooManyColumns => {
+            "{name}: line {line} has more columns than a sheet can hold"
+        }
+        StringKey::StatusCsvTextTooLong => {
+            "{name}: line {line} has text longer than a cell can hold"
+        }
+        StringKey::StatusCsvTooManyCells => {
+            "{name}: line {line} goes over the number of cells a load can hold"
+        }
+        StringKey::StatusCsvInputTooLarge => "{name} is larger than a load can read",
+        StringKey::LeftOutCsvUnparsed => "formulas that could not be read, kept as text",
         StringKey::StatusLoadMacroWorkbook => {
             "{name} is a macro-enabled workbook and cannot be opened"
         }

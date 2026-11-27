@@ -6,6 +6,7 @@ use crate::document::SourceFormat;
 use crate::io::UtcMillis;
 use crate::sheets::normalize_spans;
 use chrono::DateTime;
+use proto123_csv::{CsvError, Delimiter};
 use proto123_model::{CellContent, Workbook};
 use proto123_ods::{OdsError, SaveMeta, read_ods, write_ods};
 use proto123_package::{Budget, LoadReport, Loaded, Package, ReadLimits};
@@ -49,6 +50,8 @@ pub enum FileError {
     /// The content is a kind this build does not read yet, or is not a readable kind at all.
     Unsupported(Kind),
     Ods(OdsError),
+    /// A CSV or TSV file rejected at a line (FR-063).
+    Csv(CsvError),
 }
 
 /// A decoded file: the workbook, its load report, and the format it was read from.
@@ -125,10 +128,12 @@ fn detect_zip(bytes: &[u8]) -> Kind {
     }
 }
 
-/// Reads a loaded file by its content. Only `.ods` is read so far; the other kinds are
-/// `Unsupported` until their stories add readers (CSV, US5; `.xlsx`, US8).
+/// Reads a loaded file by its content: `.ods` and CSV or TSV. The other kinds are `Unsupported`
+/// until their story adds a reader (`.xlsx`, US8).
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
     match detect(name, bytes) {
+        Kind::Csv => read_text_sheet(name, bytes, Delimiter::Comma, SourceFormat::Csv),
+        Kind::Tsv => read_text_sheet(name, bytes, Delimiter::Tab, SourceFormat::Tsv),
         Kind::Ods => {
             let Loaded {
                 mut workbook,
@@ -143,6 +148,27 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
         }
         other => Err(FileError::Unsupported(other)),
     }
+}
+
+/// A CSV or TSV file as one sheet named after the file (FR-031, contracts/csv-import.md §3).
+fn read_text_sheet(
+    name: &str,
+    bytes: &[u8],
+    delimiter: Delimiter,
+    format: SourceFormat,
+) -> Result<Decoded, FileError> {
+    let Loaded { workbook, report } = proto123_csv::read_csv(
+        bytes,
+        delimiter,
+        &document_name(name),
+        &ReadLimits::default(),
+    )
+    .map_err(FileError::Csv)?;
+    Ok(Decoded {
+        workbook,
+        report,
+        format,
+    })
 }
 
 /// Puts every reversed across-sheet span in tab order (FR-062), so a loaded formula reads the

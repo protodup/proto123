@@ -301,7 +301,6 @@ fn corrupt_unsupported_and_mismatched_files_show_their_reason_and_change_nothing
             compound("Workbook"),
             StringKey::StatusLoadBinaryWorkbook,
         ),
-        ("data.csv", b"a,b\n1,2\n".to_vec(), StringKey::StatusLoadCsvNotYet),
     ];
     for (name, bytes, key) in cases {
         let mut s = session();

@@ -2,7 +2,7 @@
 //! which go through the same translation the wasm exports use.
 
 use proto123_engine::{HostKind, Session};
-use proto123_testkit::scenarios::s002::{us1, us2, us3, us4};
+use proto123_testkit::scenarios::s002::{us1, us2, us3, us4, us5};
 use proto123_testkit::{
     TargetTranslate, check_target, replay_with_theme, scenarios, translate_script,
 };
@@ -291,4 +291,12 @@ fn us4_startup_and_push_through_web_keys() {
         let events = translate_script(&Web, &script).expect("web translation");
         us4::check(&case, HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
     }
+}
+
+/// T105: open `classify.csv`, save as `.ods`, and reopen, through this target's own translation.
+#[test]
+fn us5_csv_open_save_and_reopen_through_web_keys() {
+    let script = us5::script(HostKind::Web);
+    let events = translate_script(&Web, &script).expect("web translation");
+    us5::check(HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
 }

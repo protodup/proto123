@@ -17,6 +17,7 @@ proto123-model = { path = "../proto123-model" }
 proto123-calc = { path = "../proto123-calc" }
 proto123-ops = { path = "../proto123-ops" }
 proto123-ods = { path = "../proto123-ods" }
+proto123-csv = { path = "../proto123-csv" }
 proto123-package = { path = "../proto123-package" }
 chrono = { workspace = true }
 
