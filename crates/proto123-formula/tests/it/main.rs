@@ -1,5 +1,9 @@
 #[cfg(test)]
+mod book;
+#[cfg(test)]
 mod eval;
+#[cfg(test)]
+mod openformula;
 #[cfg(test)]
 mod parse;
 #[cfg(test)]

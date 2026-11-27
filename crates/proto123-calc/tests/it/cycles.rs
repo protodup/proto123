@@ -1,6 +1,6 @@
 use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, RefAddr};
-use proto123_formula::Formula;
+use proto123_formula::{Flavour, Formula};
 use proto123_model::CellContent;
 use proto123_value::{ErrorKind, Value};
 
@@ -13,7 +13,9 @@ fn row(r: u32) -> CellAddr {
 }
 
 fn formula(body: &str) -> Option<CellContent> {
-    Some(CellContent::Formula(Formula::parse(body).unwrap()))
+    Some(CellContent::Formula(
+        Formula::parse(body, Flavour::Canonical).unwrap(),
+    ))
 }
 
 /// A ring of `n` formulas: A1 = A_n + 1 and A_i = A_(i-1) + 1 for the rest.

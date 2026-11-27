@@ -1,19 +1,10 @@
-use proto123_coord::{CellAddr, CellRange};
-use proto123_formula::{CellSource, Formula, evaluate};
-use proto123_value::Value;
-
-struct Empty;
-
-impl CellSource for Empty {
-    fn value(&self, _: CellAddr) -> Value {
-        Value::Empty
-    }
-
-    fn for_each_in_range(&self, _: CellRange, _: &mut dyn FnMut(CellAddr, &Value)) {}
-}
+use crate::book::{Book, HOST};
+use proto123_formula::{Flavour, Formula, evaluate};
 
 fn shown(body: &str) -> String {
-    evaluate(&Formula::parse(body).unwrap().expr, &Empty).grid_text(9)
+    let book = Book::single();
+    let formula = Formula::parse(body, Flavour::Canonical).unwrap();
+    evaluate(&formula.expr, HOST, &book).grid_text(9)
 }
 
 #[test]
@@ -24,7 +15,7 @@ fn float_noise_is_hidden_at_grid_width() {
 
 #[test]
 fn unknown_function_keeps_its_canonical_text_for_editing() {
-    let f = Formula::parse("summ(A1:A3)").unwrap();
+    let f = Formula::parse("summ(A1:A3)", Flavour::Canonical).unwrap();
     assert_eq!(f.canonical, "=SUMM(A1:A3)");
     assert_eq!(shown("SUMM(A1:A3)"), "#NAME?");
 }

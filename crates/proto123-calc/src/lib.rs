@@ -5,6 +5,7 @@ mod graph;
 
 pub use graph::{DependencyGraph, Precedents};
 
+use proto123_coord::SheetId;
 use proto123_coord::{CellAddr, CellRange};
 use proto123_formula::{CellSource, evaluate};
 use proto123_model::{CellContent, Sheet, Workbook};
@@ -31,12 +32,31 @@ pub struct CalcBook {
 /// Reads the sheet for the evaluator without copying it.
 struct BookSource<'a>(&'a Sheet);
 
+/// The one sheet of the book until multi-sheet workbooks land (Spec 002 T026); every formula
+/// evaluates on it.
+const ONLY_SHEET: SheetId = SheetId(0);
+
 impl CellSource for BookSource<'_> {
-    fn value(&self, addr: CellAddr) -> Value {
+    // The single-sheet book has no sheet names yet, so a sheet-qualified reference is `#REF!`.
+    fn resolve(&self, _name: &str) -> Option<SheetId> {
+        None
+    }
+
+    fn span(&self, _first: SheetId, _last: SheetId) -> Option<Vec<SheetId>> {
+        None
+    }
+
+    // Only the host sheet can be resolved, so every read is on the one sheet.
+    fn value(&self, _sheet: SheetId, addr: CellAddr) -> Value {
         self.0.value(addr)
     }
 
-    fn for_each_in_range(&self, range: CellRange, f: &mut dyn FnMut(CellAddr, &Value)) {
+    fn for_each_in_range(
+        &self,
+        _sheet: SheetId,
+        range: CellRange,
+        f: &mut dyn FnMut(CellAddr, &Value),
+    ) {
         self.0
             .for_each_populated_in(range, |addr, cell| f(addr, &cell.value));
     }
@@ -98,7 +118,7 @@ impl CalcBook {
                 .unwrap_or_else(|| self.value(*addr));
             let after = match self.content(*addr) {
                 Some(CellContent::Formula(f)) => {
-                    let v = evaluate(&f.expr, &BookSource(&self.workbook.sheet));
+                    let v = evaluate(&f.expr, ONLY_SHEET, &BookSource(&self.workbook.sheet));
                     self.workbook.sheet.set_value(*addr, v.clone());
                     report.evaluated.push(*addr);
                     v

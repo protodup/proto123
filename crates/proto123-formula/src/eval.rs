@@ -1,55 +1,98 @@
-//! Evaluator (data-model.md "Evaluation rules"). Iterative over the cell source; recursion is
+//! Evaluator (contracts/formula-grammar.md §3). Iterative over the cell source; recursion is
 //! bounded by the parser's nesting cap, never by sheet size.
 
-use crate::ast::{BinOp, Expr, UnOp};
-use proto123_coord::{CellAddr, CellRange};
-use proto123_value::{ErrorKind, Value};
+use crate::ast::{BinOp, Expr, SheetSpan, UnOp};
+use proto123_coord::{CellAddr, CellRange, RefAddr, SheetId};
+use proto123_value::{ErrorKind, MAX_TEXT, Value, format_full};
+use std::cmp::Ordering;
 
-/// Read access to the sheet. `for_each_in_range` must visit only populated cells,
-/// in row-major order, so `=SUM(A1:XFD1048576)` costs the number of populated cells.
+/// Read access to the workbook. `for_each_in_range` must visit only populated cells, in
+/// row-major order, so `=SUM(A1:XFD1048576)` costs the number of populated cells.
 pub trait CellSource {
-    fn value(&self, addr: CellAddr) -> Value;
-    fn for_each_in_range(&self, range: CellRange, f: &mut dyn FnMut(CellAddr, &Value));
+    /// The sheet with this name, compared ignoring case.
+    fn resolve(&self, name: &str) -> Option<SheetId>;
+    /// Every sheet from `first` to `last` inclusive, in tab order whichever end comes first.
+    fn span(&self, first: SheetId, last: SheetId) -> Option<Vec<SheetId>>;
+    fn value(&self, sheet: SheetId, addr: CellAddr) -> Value;
+    fn for_each_in_range(
+        &self,
+        sheet: SheetId,
+        range: CellRange,
+        f: &mut dyn FnMut(CellAddr, &Value),
+    );
 }
 
-/// Evaluates a formula. A formula that yields an empty reference reads as `0`.
-pub fn evaluate(expr: &Expr, src: &dyn CellSource) -> Value {
-    match eval(expr, src) {
+/// Evaluates a formula on `host`. A formula that yields an empty reference reads as `0`.
+pub fn evaluate(expr: &Expr, host: SheetId, src: &dyn CellSource) -> Value {
+    match eval(expr, host, src) {
         Value::Empty => Value::Number(0.0),
         other => other,
     }
 }
 
-fn eval(expr: &Expr, src: &dyn CellSource) -> Value {
+fn eval(expr: &Expr, host: SheetId, src: &dyn CellSource) -> Value {
     match expr {
         Expr::Number(n) => Value::number(*n),
+        Expr::Text(s) => Value::text(s.clone()),
         Expr::Bool(b) => Value::Bool(*b),
         Expr::ErrorLit(kind) => Value::Error(*kind),
-        Expr::Ref(r) => src.value(r.addr),
+        Expr::Ref { sheet, at } => single_value(sheet.as_ref(), *at, host, src),
         // A range is only meaningful as an aggregate argument.
-        Expr::Range(_, _) => Value::Error(ErrorKind::Value),
+        Expr::Range { .. } => Value::Error(ErrorKind::Value),
         Expr::Unary(op, operand) => {
-            let x = match scalar(eval(operand, src)) {
+            let x = match scalar(eval(operand, host, src)) {
                 Ok(x) => x,
                 Err(e) => return Value::Error(e),
             };
             match op {
                 UnOp::Neg => Value::number(-x),
                 UnOp::Plus => Value::number(x),
+                UnOp::Percent => Value::number(x / 100.0),
             }
         }
         Expr::Binary(op, lhs, rhs) => {
-            let a = match scalar(eval(lhs, src)) {
-                Ok(x) => x,
-                Err(e) => return Value::Error(e),
-            };
-            let b = match scalar(eval(rhs, src)) {
-                Ok(x) => x,
-                Err(e) => return Value::Error(e),
-            };
+            let a = eval(lhs, host, src);
+            let b = eval(rhs, host, src);
             binary(*op, a, b)
         }
-        Expr::Call { name, args } => call(name, args, src),
+        Expr::Call { name, args } => call(name, args, host, src),
+    }
+}
+
+/// One cell's value. A reference across sheets needs several values, so it is `#VALUE!` here.
+fn single_value(
+    sheet: Option<&SheetSpan>,
+    at: RefAddr,
+    host: SheetId,
+    src: &dyn CellSource,
+) -> Value {
+    match sheet {
+        None => src.value(host, at.addr),
+        Some(SheetSpan::One(name)) => match src.resolve(&name.name) {
+            Some(id) => src.value(id, at.addr),
+            None => Value::Error(ErrorKind::Ref),
+        },
+        Some(SheetSpan::Across(_, _)) => Value::Error(ErrorKind::Value),
+    }
+}
+
+/// The sheets a reference or range covers, in tab order.
+fn sheets_of(
+    sheet: Option<&SheetSpan>,
+    host: SheetId,
+    src: &dyn CellSource,
+) -> Result<Vec<SheetId>, ErrorKind> {
+    match sheet {
+        None => Ok(vec![host]),
+        Some(SheetSpan::One(name)) => src
+            .resolve(&name.name)
+            .map(|id| vec![id])
+            .ok_or(ErrorKind::Ref),
+        Some(SheetSpan::Across(a, b)) => {
+            let first = src.resolve(&a.name).ok_or(ErrorKind::Ref)?;
+            let last = src.resolve(&b.name).ok_or(ErrorKind::Ref)?;
+            src.span(first, last).ok_or(ErrorKind::Ref)
+        }
     }
 }
 
@@ -65,7 +108,30 @@ fn scalar(v: Value) -> Result<f64, ErrorKind> {
     }
 }
 
-fn binary(op: BinOp, a: f64, b: f64) -> Value {
+fn binary(op: BinOp, a: Value, b: Value) -> Value {
+    // Errors propagate: the leftmost error operand wins for every operator (FR-053).
+    if let Value::Error(e) = a {
+        return Value::Error(e);
+    }
+    if let Value::Error(e) = b {
+        return Value::Error(e);
+    }
+    match op {
+        BinOp::Concat => concat(a, b),
+        BinOp::Eq => Value::Bool(compare(&a, &b) == Ordering::Equal),
+        BinOp::Ne => Value::Bool(compare(&a, &b) != Ordering::Equal),
+        BinOp::Lt => Value::Bool(compare(&a, &b) == Ordering::Less),
+        BinOp::Le => Value::Bool(compare(&a, &b) != Ordering::Greater),
+        BinOp::Gt => Value::Bool(compare(&a, &b) == Ordering::Greater),
+        BinOp::Ge => Value::Bool(compare(&a, &b) != Ordering::Less),
+        arithmetic => match (scalar(a), scalar(b)) {
+            (Ok(x), Ok(y)) => arithmetic_op(arithmetic, x, y),
+            (Err(e), _) | (_, Err(e)) => Value::Error(e),
+        },
+    }
+}
+
+fn arithmetic_op(op: BinOp, a: f64, b: f64) -> Value {
     match op {
         BinOp::Add => Value::number(a + b),
         BinOp::Sub => Value::number(a - b),
@@ -78,6 +144,83 @@ fn binary(op: BinOp, a: f64, b: f64) -> Value {
             }
         }
         BinOp::Pow => Value::number(a.powf(b)),
+        // Comparison and concatenation never reach this function.
+        _ => Value::Error(ErrorKind::Value),
+    }
+}
+
+/// A concatenation operand. Text stays as it is, so its length can be checked without
+/// building the joined text.
+enum Piece {
+    Text(String),
+    Built(String),
+}
+
+impl Piece {
+    fn of(v: Value) -> Self {
+        match v {
+            Value::Text(s) => Self::Text(s),
+            Value::Number(n) => Self::Built(format_full(n)),
+            Value::Typed(t) => Self::Built(format_full(t.value())),
+            Value::Bool(b) => Self::Built(if b { "TRUE" } else { "FALSE" }.to_owned()),
+            // Empty and errors (errors were handled earlier) contribute no text.
+            Value::Empty | Value::Error(_) => Self::Built(String::new()),
+        }
+    }
+
+    fn text(&self) -> &str {
+        match self {
+            Self::Text(s) | Self::Built(s) => s,
+        }
+    }
+}
+
+fn concat(a: Value, b: Value) -> Value {
+    let (a, b) = (Piece::of(a), Piece::of(b));
+    let len = a.text().chars().count() + b.text().chars().count();
+    if len > MAX_TEXT {
+        return Value::Error(ErrorKind::Value);
+    }
+    let mut out = String::with_capacity(a.text().len() + b.text().len());
+    out.push_str(a.text());
+    out.push_str(b.text());
+    Value::Text(out)
+}
+
+/// Type rank used when two values are of different types: Number < Text < Boolean.
+fn rank(v: &Value) -> u8 {
+    match v {
+        Value::Text(_) => 1,
+        Value::Bool(_) => 2,
+        _ => 0,
+    }
+}
+
+/// An Empty operand reads as `0` against a number, `""` against text, and `FALSE` against a
+/// Boolean (the contract fixes only the first two; Boolean follows the same zero-value idea).
+fn empty_as(other: &Value) -> Value {
+    match other {
+        Value::Text(_) => Value::Text(String::new()),
+        Value::Bool(_) => Value::Bool(false),
+        _ => Value::Number(0.0),
+    }
+}
+
+/// Total order for comparison operators (contract §3). Text compares ignoring case.
+fn compare(a: &Value, b: &Value) -> Ordering {
+    match (a, b) {
+        (Value::Empty, Value::Empty) => return Ordering::Equal,
+        (Value::Empty, other) => return compare(&empty_as(other), other),
+        (other, Value::Empty) => return compare(other, &empty_as(other)),
+        _ => {}
+    }
+    if let (Some(x), Some(y)) = (a.as_number(), b.as_number()) {
+        return x.partial_cmp(&y).unwrap_or(Ordering::Equal);
+    }
+    match (a, b) {
+        (Value::Text(x), Value::Text(y)) => x.to_lowercase().cmp(&y.to_lowercase()),
+        (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
+        _ => rank(a).cmp(&rank(b)),
     }
 }
 
@@ -134,7 +277,31 @@ impl Acc {
     }
 }
 
-fn call(name: &str, args: &[Expr], src: &dyn CellSource) -> Value {
+/// Aggregates every populated cell of a range, sheet by sheet in tab order (FR-062).
+fn aggregate_range(
+    acc: &mut Acc,
+    sheet: Option<&SheetSpan>,
+    range: CellRange,
+    host: SheetId,
+    src: &dyn CellSource,
+) {
+    match sheets_of(sheet, host, src) {
+        Ok(ids) => {
+            for id in ids {
+                src.for_each_in_range(id, range, &mut |_, v| match v {
+                    Value::Number(n) => acc.push(*n),
+                    Value::Typed(t) => acc.push(t.value()),
+                    Value::Error(e) => acc.note_error(*e),
+                    // Text, Bool, and Empty cells inside a range are skipped.
+                    _ => {}
+                });
+            }
+        }
+        Err(e) => acc.note_error(e),
+    }
+}
+
+fn call(name: &str, args: &[Expr], host: SheetId, src: &dyn CellSource) -> Value {
     let agg = match name {
         "SUM" => Agg::Sum,
         "AVERAGE" => Agg::Average,
@@ -149,17 +316,19 @@ fn call(name: &str, args: &[Expr], src: &dyn CellSource) -> Value {
     let mut acc = Acc::default();
     for arg in args {
         match arg {
-            Expr::Range(a, b) => {
-                let range = CellRange::new(a.addr, b.addr);
-                src.for_each_in_range(range, &mut |_, v| match v {
-                    Value::Number(n) => acc.push(*n),
-                    Value::Typed(t) => acc.push(t.value()),
-                    Value::Error(e) => acc.note_error(*e),
-                    // Text, Bool, and Empty cells inside a range are skipped.
-                    _ => {}
-                });
+            Expr::Range { sheet, start, end } => {
+                let range = CellRange::new(start.addr, end.addr);
+                aggregate_range(&mut acc, sheet.as_ref(), range, host, src);
             }
-            other => match eval(other, src) {
+            // A single cell across sheets aggregates like a one-cell range (FR-062).
+            Expr::Ref {
+                sheet: Some(span @ SheetSpan::Across(_, _)),
+                at,
+            } => {
+                let range = CellRange::new(at.addr, at.addr);
+                aggregate_range(&mut acc, Some(span), range, host, src);
+            }
+            other => match eval(other, host, src) {
                 Value::Number(n) => acc.push(n),
                 Value::Typed(t) => acc.push(t.value()),
                 Value::Bool(b) => acc.push(if b { 1.0 } else { 0.0 }),

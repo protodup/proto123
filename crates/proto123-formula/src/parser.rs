@@ -1,5 +1,5 @@
-use crate::ast::{BinOp, Expr, PREFIX_BP, UnOp};
-use crate::lexer::{Tok, Token, lex};
+use crate::ast::{BinOp, Expr, POSTFIX_BP, PREFIX_BP, SheetRef, SheetSpan, UnOp};
+use crate::lexer::{Op, Tok, Token, lex};
 use proto123_coord::{RefAddr, RefSyntax};
 use proto123_value::ErrorKind;
 
@@ -18,6 +18,8 @@ pub enum ParseErrorKind {
     UnknownToken,
     TooLong,
     TooDeep,
+    /// A string literal over 32,767 code points (Spec 002 FR-063).
+    TextTooLong,
 }
 
 /// A syntax error with the character index where it was detected.
@@ -55,6 +57,51 @@ pub(crate) fn parse_body(body: &str) -> Result<Expr, ParseError> {
             pos: t.pos,
             kind: ParseErrorKind::Unexpected,
         }),
+    }
+}
+
+/// A bare sheet name (`Sheet2`, `$Março`, `_x.y`): unicode letter or `_` first, then letters,
+/// digits, `_`, or `.`. A leading `$` sets the absolute flag.
+fn bare_sheet(word: &str) -> Option<SheetRef> {
+    let (abs, name) = match word.strip_prefix('$') {
+        Some(rest) => (true, rest),
+        None => (false, word),
+    };
+    let mut chars = name.chars();
+    let first = chars.next()?;
+    if !(first.is_alphabetic() || first == '_') {
+        return None;
+    }
+    if !chars.all(|c| c.is_alphanumeric() || matches!(c, '_' | '.')) {
+        return None;
+    }
+    Some(SheetRef {
+        name: name.to_owned(),
+        abs,
+    })
+}
+
+/// An infix or postfix operator, as the Pratt loop sees it.
+enum Infix {
+    Bin(BinOp),
+    Percent,
+}
+
+fn infix_of(op: Op) -> Infix {
+    match op {
+        Op::Plus => Infix::Bin(BinOp::Add),
+        Op::Minus => Infix::Bin(BinOp::Sub),
+        Op::Star => Infix::Bin(BinOp::Mul),
+        Op::Slash => Infix::Bin(BinOp::Div),
+        Op::Caret => Infix::Bin(BinOp::Pow),
+        Op::Amp => Infix::Bin(BinOp::Concat),
+        Op::Eq => Infix::Bin(BinOp::Eq),
+        Op::Ne => Infix::Bin(BinOp::Ne),
+        Op::Lt => Infix::Bin(BinOp::Lt),
+        Op::Le => Infix::Bin(BinOp::Le),
+        Op::Gt => Infix::Bin(BinOp::Gt),
+        Op::Ge => Infix::Bin(BinOp::Ge),
+        Op::Percent => Infix::Percent,
     }
 }
 
@@ -107,30 +154,33 @@ impl Parser {
 
     fn parse_bp_inner(&mut self, min_bp: u8) -> Result<Expr, ParseError> {
         let mut lhs = self.parse_prefix()?;
-        loop {
-            let op = match self.peek() {
-                Some(Tok::Op('+')) => BinOp::Add,
-                Some(Tok::Op('-')) => BinOp::Sub,
-                Some(Tok::Op('*')) => BinOp::Mul,
-                Some(Tok::Op('/')) => BinOp::Div,
-                Some(Tok::Op('^')) => BinOp::Pow,
-                _ => break,
-            };
-            let (lbp, rbp) = op.binding_power();
-            if lbp < min_bp {
-                break;
+        while let Some(Tok::Op(op)) = self.peek() {
+            match infix_of(*op) {
+                Infix::Percent => {
+                    if POSTFIX_BP < min_bp {
+                        break;
+                    }
+                    self.bump();
+                    lhs = Expr::Unary(UnOp::Percent, Box::new(lhs));
+                }
+                Infix::Bin(op) => {
+                    let (lbp, rbp) = op.binding_power();
+                    if lbp < min_bp {
+                        break;
+                    }
+                    self.bump();
+                    let rhs = self.parse_bp(rbp)?;
+                    lhs = Expr::Binary(op, Box::new(lhs), Box::new(rhs));
+                }
             }
-            self.bump();
-            let rhs = self.parse_bp(rbp)?;
-            lhs = Expr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
         Ok(lhs)
     }
 
     fn parse_prefix(&mut self) -> Result<Expr, ParseError> {
         let op = match self.peek() {
-            Some(Tok::Op('-')) => Some(UnOp::Neg),
-            Some(Tok::Op('+')) => Some(UnOp::Plus),
+            Some(Tok::Op(Op::Minus)) => Some(UnOp::Neg),
+            Some(Tok::Op(Op::Plus)) => Some(UnOp::Plus),
             _ => None,
         };
         if let Some(op) = op {
@@ -173,6 +223,7 @@ impl Parser {
         };
         match token.tok {
             Tok::Number(n) => Ok(Expr::Number(n)),
+            Tok::Text(s) => Ok(Expr::Text(s)),
             Tok::ErrorLit(kind) => Ok(Expr::ErrorLit(kind)),
             Tok::LParen => {
                 let inner = self.parse_bp(0)?;
@@ -180,6 +231,17 @@ impl Parser {
                 Ok(inner)
             }
             Tok::Word(word) => self.parse_word(word),
+            Tok::Quoted { name, abs } => {
+                let first = SheetRef { name, abs };
+                if matches!(self.peek(), Some(Tok::Bang)) || self.across_ahead() {
+                    self.parse_sheet_led(first)
+                } else {
+                    Err(ParseError {
+                        pos: token.pos,
+                        kind: ParseErrorKind::Unexpected,
+                    })
+                }
+            }
             _ => Err(ParseError {
                 pos: token.pos,
                 kind: ParseErrorKind::Unexpected,
@@ -201,9 +263,132 @@ impl Parser {
         }
     }
 
+    /// True when the next tokens are `: name !`, the span form `Jan:Mar!B2`.
+    fn across_ahead(&self) -> bool {
+        matches!(
+            self.tokens.get(self.i),
+            Some(Token {
+                tok: Tok::Colon,
+                ..
+            })
+        ) && matches!(
+            self.tokens.get(self.i + 1),
+            Some(Token {
+                tok: Tok::Word(_) | Tok::Quoted { .. },
+                ..
+            })
+        ) && matches!(
+            self.tokens.get(self.i + 2),
+            Some(Token { tok: Tok::Bang, .. })
+        )
+    }
+
+    /// A sheet name token: a bare word or a quoted name.
+    fn sheet_name_token(&mut self) -> Result<SheetRef, ParseError> {
+        let Some(token) = self.bump() else {
+            return Err(ParseError {
+                pos: self.end,
+                kind: ParseErrorKind::UnexpectedEnd,
+            });
+        };
+        match token.tok {
+            Tok::Word(word) => bare_sheet(&word).ok_or(ParseError {
+                pos: token.pos,
+                kind: ParseErrorKind::Unexpected,
+            }),
+            Tok::Quoted { name, abs } => Ok(SheetRef { name, abs }),
+            _ => Err(ParseError {
+                pos: token.pos,
+                kind: ParseErrorKind::Unexpected,
+            }),
+        }
+    }
+
+    /// Parses the sheet part after its first name: `!` for one sheet, or `:name!` for a span.
+    fn parse_sheet_led(&mut self, first: SheetRef) -> Result<Expr, ParseError> {
+        let span = match self.peek() {
+            Some(Tok::Bang) => {
+                self.bump();
+                SheetSpan::One(first)
+            }
+            Some(Tok::Colon) => {
+                self.bump();
+                let second = self.sheet_name_token()?;
+                match self.bump() {
+                    Some(Token { tok: Tok::Bang, .. }) => SheetSpan::Across(first, second),
+                    _ => return Err(self.error_here(ParseErrorKind::Unexpected)),
+                }
+            }
+            _ => return Err(self.error_here(ParseErrorKind::Unexpected)),
+        };
+        self.parse_sheet_target(span)
+    }
+
+    /// The reference or range after a sheet part. A range has one sheet part, so
+    /// `Sheet1!A1:Sheet2!B2` is a syntax error.
+    fn parse_sheet_target(&mut self, span: SheetSpan) -> Result<Expr, ParseError> {
+        let Some(token) = self.bump() else {
+            return Err(ParseError {
+                pos: self.end,
+                kind: ParseErrorKind::UnexpectedEnd,
+            });
+        };
+        let Tok::Word(word) = token.tok else {
+            return Err(ParseError {
+                pos: token.pos,
+                kind: ParseErrorKind::Unexpected,
+            });
+        };
+        match RefAddr::classify(&word) {
+            RefSyntax::Valid(first) => {
+                if matches!(self.peek(), Some(Tok::Colon)) {
+                    self.bump();
+                    let Some(end_token) = self.bump() else {
+                        return Err(ParseError {
+                            pos: self.end,
+                            kind: ParseErrorKind::UnexpectedEnd,
+                        });
+                    };
+                    let Tok::Word(end_word) = end_token.tok else {
+                        return Err(ParseError {
+                            pos: end_token.pos,
+                            kind: ParseErrorKind::Unexpected,
+                        });
+                    };
+                    match RefAddr::classify(&end_word) {
+                        RefSyntax::Valid(end) => Ok(Expr::Range {
+                            sheet: Some(span),
+                            start: first,
+                            end,
+                        }),
+                        RefSyntax::OutOfGrid => Ok(Expr::ErrorLit(ErrorKind::Ref)),
+                        RefSyntax::NotARef => Err(ParseError {
+                            pos: end_token.pos,
+                            kind: ParseErrorKind::Unexpected,
+                        }),
+                    }
+                } else {
+                    Ok(Expr::Ref {
+                        sheet: Some(span),
+                        at: first,
+                    })
+                }
+            }
+            RefSyntax::OutOfGrid => Ok(Expr::ErrorLit(ErrorKind::Ref)),
+            RefSyntax::NotARef => Err(ParseError {
+                pos: token.pos,
+                kind: ParseErrorKind::Unexpected,
+            }),
+        }
+    }
+
     fn parse_word(&mut self, word: String) -> Result<Expr, ParseError> {
         if matches!(self.peek(), Some(Tok::LParen)) {
             return self.parse_call(word);
+        }
+        let sheet_follows = matches!(self.peek(), Some(Tok::Bang)) || self.across_ahead();
+        if let Some(first) = bare_sheet(&word).filter(|_| sheet_follows) {
+            return self.parse_sheet_led(first);
         }
         if word.eq_ignore_ascii_case("TRUE") {
             return Ok(Expr::Bool(true));
@@ -217,7 +402,10 @@ impl Parser {
                     self.bump();
                     return self.parse_range_end(first);
                 }
-                Ok(Expr::Ref(first))
+                Ok(Expr::Ref {
+                    sheet: None,
+                    at: first,
+                })
             }
             RefSyntax::OutOfGrid => {
                 // Out-of-grid references are `#REF!` values, not syntax errors (R8).
@@ -248,7 +436,11 @@ impl Parser {
             });
         };
         match RefAddr::classify(&word) {
-            RefSyntax::Valid(second) => Ok(Expr::Range(first, second)),
+            RefSyntax::Valid(second) => Ok(Expr::Range {
+                sheet: None,
+                start: first,
+                end: second,
+            }),
             RefSyntax::OutOfGrid => Ok(Expr::ErrorLit(ErrorKind::Ref)),
             RefSyntax::NotARef => Err(ParseError {
                 pos: token.pos,

@@ -1,6 +1,6 @@
 use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, RefAddr};
-use proto123_formula::Formula;
+use proto123_formula::{Flavour, Formula};
 use proto123_model::{Alignment, CellContent};
 use proto123_ops::Op;
 use proto123_value::{ErrorKind, Value};
@@ -18,7 +18,7 @@ fn num(n: f64) -> CellContent {
 }
 
 fn form(body: &str) -> CellContent {
-    CellContent::Formula(Formula::parse(body).unwrap())
+    CellContent::Formula(Formula::parse(body, Flavour::Canonical).unwrap())
 }
 
 fn apply_op(calc: &mut CalcBook, op: Op) {

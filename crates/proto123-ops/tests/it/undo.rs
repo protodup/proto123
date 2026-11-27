@@ -1,6 +1,6 @@
 use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, RefAddr};
-use proto123_formula::Formula;
+use proto123_formula::{Flavour, Formula};
 use proto123_model::{Alignment, CellContent};
 use proto123_ops::{CellDelta, Op, UndoStack};
 
@@ -81,7 +81,7 @@ fn hundred_random_mutating_ops_undo_and_redo_to_exact_snapshots() {
                 Op::SetCell {
                     addr: a,
                     content: Some(CellContent::Formula(
-                        Formula::parse(&format!("{target}+1")).unwrap(),
+                        Formula::parse(&format!("{target}+1"), Flavour::Canonical).unwrap(),
                     )),
                 }
             }

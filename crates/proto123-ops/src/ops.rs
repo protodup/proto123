@@ -1,6 +1,7 @@
 use crate::delta::CellDelta;
 use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW};
+use proto123_formula::MoveHost;
 use proto123_model::CellContent;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -137,6 +138,13 @@ fn plan_copy(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
     build_delta(calc, planned)
 }
 
+/// Move context while the workbook has one sheet: every formula lives on the moved sheet, and
+/// no sheet name can be the moved sheet yet (Spec 002 T026 gives sheets their names).
+const SINGLE_SHEET_MOVE: MoveHost<'static> = MoveHost {
+    host_is_moved_sheet: true,
+    moved_sheet: "",
+};
+
 fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
     let dc = i64::from(dest.start().col()) - i64::from(src.start().col());
     let dr = i64::from(dest.start().row()) - i64::from(src.start().row());
@@ -178,7 +186,9 @@ fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
             continue;
         };
         let next = match content {
-            CellContent::Formula(f) => CellContent::Formula(f.remap_move(src, dc, dr, dest_rect)),
+            CellContent::Formula(f) => {
+                CellContent::Formula(f.remap_move(src, dc, dr, dest_rect, SINGLE_SHEET_MOVE))
+            }
             other => other,
         };
         planned.insert(new_addr, Some(next));
@@ -192,7 +202,7 @@ fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
             continue;
         }
         if let Some(CellContent::Formula(f)) = calc.content(dep) {
-            let rewritten = f.remap_move(src, dc, dr, dest_rect);
+            let rewritten = f.remap_move(src, dc, dr, dest_rect, SINGLE_SHEET_MOVE);
             if rewritten != *f {
                 planned.insert(dep, Some(CellContent::Formula(rewritten)));
             }
