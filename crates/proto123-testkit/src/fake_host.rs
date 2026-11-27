@@ -27,6 +27,10 @@ pub struct FakeHost {
     /// When set, fetches are recorded but never answered, so a load stays pending (busy and
     /// cancel scenarios).
     pub hold_fetches: bool,
+    /// Every push that succeeded, as `(file name, bytes)`, in order.
+    pub pushes: Vec<(String, Vec<u8>)>,
+    /// When set, every push fails with this message (a server that refuses the request).
+    pub push_failure: Option<String>,
 }
 
 impl FakeHost {
@@ -39,6 +43,8 @@ impl FakeHost {
             recorded: Vec::new(),
             fail_writes: false,
             hold_fetches: false,
+            pushes: Vec::new(),
+            push_failure: None,
         }
     }
 
@@ -118,6 +124,19 @@ impl FakeHost {
                     resolved_path: path.clone(),
                 })
             }
+            Effect::Push { token, name, bytes } => Some(match &self.push_failure {
+                Some(message) => Command::IoPushed {
+                    token: *token,
+                    result: Err(message.clone()),
+                },
+                None => {
+                    self.pushes.push((name.clone(), bytes.clone()));
+                    Command::IoPushed {
+                        token: *token,
+                        result: Ok(()),
+                    }
+                }
+            }),
             // A download is what the browser keeps; the picker can choose it later, so the fake
             // offers it to the next pick.
             Effect::Download { name, bytes, .. } => {

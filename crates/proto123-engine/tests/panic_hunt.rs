@@ -364,6 +364,7 @@ mod hunt {
             Command::FileSave,
             Command::FileOpen,
             Command::FileLoadUrl,
+            Command::FilePushServer,
             Command::AppQuit,
             Command::PromptOpenText {
                 kind: TextKind::Url,

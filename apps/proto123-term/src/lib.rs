@@ -8,7 +8,7 @@ pub mod http;
 pub mod translate;
 
 use effects::{Runner, Step};
-use proto123_engine::{Command, Redraw, Session, UtcMillis};
+use proto123_engine::{Command, Redraw, Session, StartupConfig, UtcMillis};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// What one dispatch changed: how much to repaint, and whether the loop must end.
@@ -30,6 +30,13 @@ pub fn dispatch_batch(session: &mut Session, runner: &mut Runner, commands: Vec<
     }
     settle(session, runner, &mut batch);
     batch
+}
+
+/// Starts the session with what the command line named (FR-037): queues the startup load and runs
+/// its effects, so a local file is loaded before the first frame.
+pub fn start(session: &mut Session, runner: &mut Runner, config: StartupConfig) -> Batch {
+    session.start(config);
+    dispatch_batch(session, runner, Vec::new())
 }
 
 /// Dispatches the results of fetches that finished while the loop was waiting (research R23).

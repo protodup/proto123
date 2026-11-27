@@ -3,7 +3,7 @@ use crossterm::event::{
 };
 use proto123_engine::HostKind;
 use proto123_term::translate::translate;
-use proto123_testkit::scenarios::s002::{us1, us2, us3};
+use proto123_testkit::scenarios::s002::{us1, us2, us3, us4};
 use proto123_testkit::{
     TargetTranslate, check_target_with_theme, replay_with_theme, scenarios, translate_script,
 };
@@ -198,5 +198,16 @@ fn us3_load_discard_and_failures_through_terminal_keys() {
         let script = (case.script)(HostKind::Native);
         let events = translate_script(&Native, &script).expect("terminal translation");
         us3::check(&case, HostKind::Native, &events).unwrap_or_else(|e| panic!("{e}"));
+    }
+}
+
+/// T099: startup from the positional argument and Push Server success and failure, through the
+/// terminal's own translation, end in the shared state on the native host.
+#[test]
+fn us4_startup_and_push_through_terminal_keys() {
+    for case in us4::cases() {
+        let script = (case.script)(HostKind::Native);
+        let events = translate_script(&Native, &script).expect("terminal translation");
+        us4::check(&case, HostKind::Native, &events).unwrap_or_else(|e| panic!("{e}"));
     }
 }

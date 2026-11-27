@@ -25,6 +25,8 @@ mod range;
 #[cfg(test)]
 mod sheets;
 #[cfg(test)]
+mod startup;
+#[cfg(test)]
 mod status;
 #[cfg(test)]
 mod url;

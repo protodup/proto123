@@ -89,6 +89,21 @@ impl IoError {
     }
 }
 
+/// What the host knows when it starts (data-model "HostKind, StartupConfig", contracts/host-io.md §5).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StartupConfig {
+    /// The web page's address. `?file=` and relative addresses resolve against it (web only).
+    pub page_url: Option<String>,
+    /// The default file the host page names, used when the page URL has no `?file=` (web only).
+    pub initial_file: Option<String>,
+    /// Whether the page allows files from other origins (FR-036, web only).
+    pub allow_cross_origin: bool,
+    /// Whether a Push Server destination is configured (FR-038).
+    pub push_configured: bool,
+    /// The native command-line argument: a path, or an `http(s)` address (FR-037, native only).
+    pub startup_source: Option<String>,
+}
+
 /// What the core still waits for. At most one exists at a time (FR-039).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PendingKind {
@@ -104,7 +119,11 @@ pub enum PendingKind {
         overwrite: bool,
         revision: u64,
     },
-    Push,
+    /// `name` is the file name sent; `revision` is the revision the bytes were captured at.
+    Push {
+        name: String,
+        revision: u64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,6 +167,11 @@ pub enum Intent {
     Download {
         name: String,
     },
+    /// Built into bytes when the queue drains, like `WriteFile`.
+    Push {
+        token: u64,
+        name: String,
+    },
     UnsavedChanged(bool),
 }
 
@@ -187,6 +211,12 @@ pub enum Effect {
         name: String,
         bytes: Vec<u8>,
         mime: String,
+    },
+    /// The whole `.ods` package at `now`, sent to the configured destination (FR-038).
+    Push {
+        token: u64,
+        name: String,
+        bytes: Vec<u8>,
     },
     UnsavedChanged(bool),
 }
@@ -238,6 +268,11 @@ impl Session {
                 name,
                 bytes: files::encode(self.calc().workbook(), now),
                 mime: ODS_MIME.to_owned(),
+            },
+            Intent::Push { token, name } => Effect::Push {
+                token,
+                name,
+                bytes: files::encode(self.calc().workbook(), now),
             },
             Intent::UnsavedChanged(unsaved) => Effect::UnsavedChanged(unsaved),
         }
@@ -315,20 +350,37 @@ impl Session {
         });
     }
 
-    /// A push result. `Err` shows the host's message, cut and cleaned (R25).
+    /// A push result (FR-015, FR-045). `Ok` clears the unsaved flag only when nothing changed
+    /// after the bytes were captured. `Err` shows the host's message, cut and cleaned (R25).
     pub(crate) fn io_pushed(&mut self, token: u64, result: Result<(), String>) {
+        let (name, captured) = match self.pending() {
+            Some(Pending {
+                token: pending,
+                kind: PendingKind::Push { name, revision },
+            }) if *pending == token => (name.clone(), *revision),
+            _ => return,
+        };
+        self.take_pending(token);
         match result {
-            Ok(()) => self.io_succeeded(token),
-            Err(message) => {
-                if self.take_pending(token) {
-                    self.set_status(Status {
-                        key: StringKey::StatusPushFailed,
-                        args: StatusArgs::with_detail(&message),
-                        hint: None,
-                        kind: StatusKind::Error,
-                    });
-                }
+            Ok(()) => {
+                let unsaved = self.document().revision != captured;
+                self.set_unsaved(unsaved);
+                self.set_status(Status {
+                    key: StringKey::StatusPushed,
+                    args: StatusArgs {
+                        name: Some(name),
+                        ..StatusArgs::default()
+                    },
+                    hint: None,
+                    kind: StatusKind::Info,
+                });
             }
+            Err(message) => self.set_status(Status {
+                key: StringKey::StatusPushFailed,
+                args: StatusArgs::with_detail(&message),
+                hint: None,
+                kind: StatusKind::Error,
+            }),
         }
     }
 

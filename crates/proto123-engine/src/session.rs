@@ -181,6 +181,8 @@ pub struct Session {
     pub(crate) page: Option<Url>,
     /// Whether the site allows files from other origins (FR-036; web only).
     pub(crate) allow_cross_origin: bool,
+    /// Whether a Push Server destination is configured (FR-038).
+    pub(crate) push_configured: bool,
 }
 
 impl Session {
@@ -212,6 +214,7 @@ impl Session {
             last_pick_token: None,
             page: None,
             allow_cross_origin: false,
+            push_configured: false,
         }
     }
 
@@ -325,8 +328,14 @@ impl Session {
             self.root_hover,
         );
         let prev_theme = self.theme;
-        // Hovering the tab bar must not erase the message a click just set.
-        if !matches!(command, Command::SheetHover(_)) {
+        // Hovering the tab bar, or resizing the layout, must not erase the message that is shown:
+        // the first resize at startup would otherwise clear a load's result before anyone reads it.
+        if !matches!(
+            command,
+            Command::SheetHover(_)
+                | Command::SessionResize { .. }
+                | Command::SessionResizeWithMetrics { .. }
+        ) {
             self.status = None;
         }
         let mut cells_changed = false;
@@ -384,6 +393,7 @@ impl Session {
             Command::FileSave => self.file_save(),
             Command::FileOpen => self.file_open(),
             Command::FileLoadUrl => self.file_load_url(),
+            Command::FilePushServer => self.file_push_server(),
             Command::AppQuit => self.app_quit(),
             Command::SheetAdd => cells_changed = self.sheet_add(),
             Command::SheetNext => self.sheet_step(1),

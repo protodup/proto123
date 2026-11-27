@@ -4,7 +4,7 @@
 use crate::command::PromptButton;
 use crate::document::{Document, Source, SourceFormat};
 use crate::files::{self, Decoded, FileError, Kind, base_name, document_name};
-use crate::io::{FetchMode, Intent, Pending, PendingKind};
+use crate::io::{FetchMode, Intent, Pending, PendingKind, StartupConfig};
 use crate::prompt::{ConfirmKind, Continuation, Prompt, TextKind};
 use crate::session::{HostKind, Mode, Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
@@ -337,30 +337,41 @@ impl Session {
             self.set_status(url_status(UrlError::Malformed));
             return false;
         }
-        let parsed = match (self.host_kind(), &self.page) {
-            (HostKind::Web, Some(page)) => page.resolve(typed),
-            _ => Url::parse(typed),
-        };
-        let target = match parsed {
+        let target = match self.resolve_address(typed) {
             Ok(url) => url,
             Err(error) => {
                 self.set_status(url_status(error));
                 return false;
             }
         };
+        self.close_prompt();
+        self.queue_fetch(target);
+        false
+    }
+
+    /// An address as this host reads it: on web, relative addresses resolve against the page.
+    fn resolve_address(&self, typed: &str) -> Result<Url, UrlError> {
+        match (self.host_kind(), &self.page) {
+            (HostKind::Web, Some(page)) => page.resolve(typed),
+            _ => Url::parse(typed),
+        }
+    }
+
+    /// Queues a fetch of `target` when the host's policy allows it (FR-036, host-io §5). A refused
+    /// address or a busy session shows its status, and nothing is queued.
+    fn queue_fetch(&mut self, target: Url) {
         let mode = match (self.host_kind(), &self.page) {
             (HostKind::Native, _) => FetchMode::Cors,
             (HostKind::Web, Some(page)) if target.same_origin(page) => FetchMode::SameOrigin,
             (HostKind::Web, _) if self.allow_cross_origin => FetchMode::Cors,
             (HostKind::Web, _) => {
-                self.close_prompt();
                 self.set_status(Status {
                     key: StringKey::StatusCrossOriginRefused,
                     args: StatusArgs::default(),
                     hint: None,
                     kind: StatusKind::Error,
                 });
-                return false;
+                return;
             }
         };
         let url = target.without_fragment();
@@ -368,7 +379,6 @@ impl Session {
             cancellable: true,
             url: url.clone(),
         };
-        self.close_prompt();
         match self.start_pending(kind) {
             Ok(token) => {
                 self.set_status(Status {
@@ -381,7 +391,91 @@ impl Session {
             }
             Err(_) => self.set_status(busy_status()),
         }
-        false
+    }
+
+    /// Startup loading (FR-037, host-io §5). Web loads `?file=` from the page address, else the
+    /// host page's default; native loads its command-line argument, a path or an `http(s)` address.
+    /// A failed startup load reports its reason and leaves the empty workbook as it is.
+    pub fn start(&mut self, config: StartupConfig) {
+        self.push_configured = config.push_configured;
+        self.set_web_page(config.page_url.as_deref(), config.allow_cross_origin);
+        match self.host_kind() {
+            HostKind::Web => {
+                let named = |text: Option<String>| {
+                    text.map(|text| text.trim().to_owned())
+                        .filter(|text| !text.is_empty())
+                };
+                let from_page = named(self.page.as_ref().and_then(|page| page.query_param("file")));
+                let file = from_page.or_else(|| named(config.initial_file));
+                if let Some(file) = file {
+                    self.start_web_file(&file);
+                }
+            }
+            HostKind::Native => {
+                if let Some(source) = config.startup_source {
+                    self.start_native_source(&source);
+                }
+            }
+        }
+    }
+
+    fn start_web_file(&mut self, file: &str) {
+        match self.resolve_address(file) {
+            Ok(url) => self.queue_fetch(url),
+            Err(error) => self.set_status(url_status(error)),
+        }
+    }
+
+    fn start_native_source(&mut self, source: &str) {
+        if !is_http_address(source) {
+            match self.start_pending(PendingKind::ReadFile) {
+                Ok(token) => self.queue(Intent::ReadFile {
+                    token,
+                    path: source.to_owned(),
+                }),
+                Err(_) => self.set_status(busy_status()),
+            }
+            return;
+        }
+        match Url::parse(source) {
+            Ok(url) => self.queue_fetch(url),
+            Err(error) => self.set_status(url_status(error)),
+        }
+    }
+
+    /// `file.pushServer`: sends the current `.ods` bytes to the configured destination (FR-038).
+    /// The bytes are built when the queue drains; the revision recorded here decides later whether
+    /// the workbook is still unsaved (FR-015).
+    pub(crate) fn file_push_server(&mut self) {
+        if !self.push_configured {
+            self.set_status(Status {
+                key: StringKey::StatusPushNotConfigured,
+                args: StatusArgs::default(),
+                hint: None,
+                kind: StatusKind::Error,
+            });
+            return;
+        }
+        if self.refuse_while_io_pending() {
+            return;
+        }
+        let name = self.document().proposed_ods_name();
+        let revision = self.document().revision;
+        let kind = PendingKind::Push {
+            name: name.clone(),
+            revision,
+        };
+        match self.start_pending(kind) {
+            Ok(token) => {
+                self.set_status(named_status(
+                    StringKey::StatusPushing,
+                    &name,
+                    StatusKind::Info,
+                ));
+                self.queue(Intent::Push { token, name });
+            }
+            Err(_) => self.set_status(busy_status()),
+        }
     }
 
     /// `app.quit` (native only): refused while a save is being written, asks first when there
@@ -391,7 +485,10 @@ impl Session {
             self.action_not_available();
             return;
         }
-        if matches!(self.pending().map(|p| &p.kind), Some(PendingKind::Push)) {
+        if matches!(
+            self.pending().map(|p| &p.kind),
+            Some(PendingKind::Push { .. })
+        ) {
             self.set_status(busy_status());
             return;
         }
@@ -437,6 +534,12 @@ fn saved_file_name(typed: &str) -> Option<String> {
     } else {
         Some(format!("{name}.ods"))
     }
+}
+
+/// Whether a native startup argument names a web address rather than a path.
+fn is_http_address(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
 }
 
 fn busy_status() -> Status {

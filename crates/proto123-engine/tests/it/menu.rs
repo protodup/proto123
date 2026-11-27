@@ -32,8 +32,9 @@ fn shipped_catalogs_pass_and_match_contract_trees() {
     let web_file = vec![
         ("New", CommandId::FileNewWorkbook),
         ("Open", CommandId::FileOpen),
-        ("Save", CommandId::FileSave),
         ("Load URL", CommandId::FileLoadUrl),
+        ("Save", CommandId::FileSave),
+        ("Push Server", CommandId::FilePushServer),
     ];
     // The native File menu ends with Quit (FR-051, contracts/commands.md).
     let mut native_file = web_file.clone();

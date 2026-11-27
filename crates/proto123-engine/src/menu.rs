@@ -309,6 +309,10 @@ impl Session {
                 self.file_load_url();
                 false
             }
+            CommandId::FilePushServer => {
+                self.file_push_server();
+                false
+            }
             CommandId::AppQuit => {
                 self.app_quit();
                 false

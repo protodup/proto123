@@ -19,7 +19,7 @@ pub struct MenuNode {
     pub kind: MenuKind,
 }
 
-/// File items every host shows (contracts/commands.md "Menu tree").
+/// File items every host shows, in the order FR-014 gives (contracts/commands.md "Menu tree").
 const FILE_ITEMS_WEB: &[MenuNode] = &[
     MenuNode {
         label: StringKey::MenuFileNew,
@@ -34,16 +34,22 @@ const FILE_ITEMS_WEB: &[MenuNode] = &[
         kind: MenuKind::Leaf(CommandId::FileOpen),
     },
     MenuNode {
+        label: StringKey::MenuFileLoadUrl,
+        desc: StringKey::MenuFileLoadUrlDesc,
+        trigger: 'L',
+        kind: MenuKind::Leaf(CommandId::FileLoadUrl),
+    },
+    MenuNode {
         label: StringKey::MenuFileSave,
         desc: StringKey::MenuFileSaveDesc,
         trigger: 'S',
         kind: MenuKind::Leaf(CommandId::FileSave),
     },
     MenuNode {
-        label: StringKey::MenuFileLoadUrl,
-        desc: StringKey::MenuFileLoadUrlDesc,
-        trigger: 'L',
-        kind: MenuKind::Leaf(CommandId::FileLoadUrl),
+        label: StringKey::MenuFilePushServer,
+        desc: StringKey::MenuFilePushServerDesc,
+        trigger: 'P',
+        kind: MenuKind::Leaf(CommandId::FilePushServer),
     },
 ];
 
@@ -62,16 +68,22 @@ const FILE_ITEMS_NATIVE: &[MenuNode] = &[
         kind: MenuKind::Leaf(CommandId::FileOpen),
     },
     MenuNode {
+        label: StringKey::MenuFileLoadUrl,
+        desc: StringKey::MenuFileLoadUrlDesc,
+        trigger: 'L',
+        kind: MenuKind::Leaf(CommandId::FileLoadUrl),
+    },
+    MenuNode {
         label: StringKey::MenuFileSave,
         desc: StringKey::MenuFileSaveDesc,
         trigger: 'S',
         kind: MenuKind::Leaf(CommandId::FileSave),
     },
     MenuNode {
-        label: StringKey::MenuFileLoadUrl,
-        desc: StringKey::MenuFileLoadUrlDesc,
-        trigger: 'L',
-        kind: MenuKind::Leaf(CommandId::FileLoadUrl),
+        label: StringKey::MenuFilePushServer,
+        desc: StringKey::MenuFilePushServerDesc,
+        trigger: 'P',
+        kind: MenuKind::Leaf(CommandId::FilePushServer),
     },
     MenuNode {
         label: StringKey::MenuFileQuit,

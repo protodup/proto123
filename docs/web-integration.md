@@ -45,7 +45,7 @@ To embed Proto123 inside an existing page or configure server-side saving (`PUT`
 ```html
 <script>
   window.PROTO123_CONFIG = {
-    // Optional default file loaded on startup (overridden by ?file=... unless locked)
+    // Optional default file loaded on startup, used only when the page URL has no ?file=
     initialFileUrl: "/data/budget-2026.ods",
 
     // Restrict remote ?file= URLs to same-origin paths for safety (recommended)
@@ -54,7 +54,7 @@ To embed Proto123 inside an existing page or configure server-side saving (`PUT`
     // Optional default theme token ("classic-dark" | "classic-blue" | "amber" | "high-contrast-light")
     theme: "classic-dark",
 
-    // Optional async hook invoked by /File/Push Server (file.pushRemote)
+    // Optional async hook invoked by /File/Push Server (file.pushServer); a rejection is shown as the failure
     onSaveOds: async (odsBytes, filename) => {
       const response = await fetch(`/api/sheets/${encodeURIComponent(filename)}`, {
         method: "PUT",

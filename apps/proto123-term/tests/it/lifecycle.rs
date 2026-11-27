@@ -1,5 +1,6 @@
-use proto123_term::args::{CliAction, parse_args};
+use proto123_term::args::{CliAction, PushOptions, USAGE, parse_args};
 use proto123_term::guard::TerminalGuard;
+use proto123_term::http::PushMethod;
 use proto123_theme::{GlyphSet, ThemeId};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -90,12 +91,89 @@ fn cli_args_parse_overrides_help_version_and_reject_invalid() {
         Ok(CliAction::Run {
             theme: Some(ThemeId::Console16),
             glyphs: Some(GlyphSet::Ascii),
+            startup: None,
+            push: None,
         })
     );
     assert_eq!(parse_args(["--help"]), Ok(CliAction::Help));
     assert_eq!(parse_args(["--version"]), Ok(CliAction::Version));
-    assert!(parse_args(["budget.ods"]).is_err());
     assert!(parse_args(["--theme", "unknown"]).is_err());
     assert!(parse_args(["--glyphs", "emoji"]).is_err());
     assert!(parse_args(["--bogus"]).is_err());
+}
+
+/// The one positional argument is a path or a URL; a second one is a usage error (exit 2).
+#[test]
+fn one_positional_file_or_url_is_accepted_and_a_second_is_refused() {
+    for source in ["budget.ods", "https://example.org/a.ods"] {
+        assert!(
+            matches!(
+                parse_args([source]),
+                Ok(CliAction::Run { startup: Some(ref s), .. }) if s == source
+            ),
+            "{source} is the startup source"
+        );
+    }
+    assert!(parse_args(["a.ods", "b.ods"]).is_err());
+    assert!(parse_args(["a.ods", "--theme", "mono", "b.ods"]).is_err());
+}
+
+#[test]
+fn push_url_must_be_an_absolute_http_or_https_address() {
+    assert!(parse_args(["--push-url", "ftp://example.org/a"]).is_err());
+    assert!(parse_args(["--push-url", "/relative/path"]).is_err());
+    assert!(parse_args(["--push-url", "example.org/a"]).is_err());
+    assert_eq!(
+        parse_args(["--push-url=https://example.org/save"]),
+        Ok(CliAction::Run {
+            theme: None,
+            glyphs: None,
+            startup: None,
+            push: Some(PushOptions {
+                url: "https://example.org/save".to_owned(),
+                method: PushMethod::Put,
+                token_env: None,
+            }),
+        })
+    );
+}
+
+#[test]
+fn push_method_and_token_variable_need_a_push_url() {
+    assert!(parse_args(["--push-method", "PUT"]).is_err());
+    assert!(parse_args(["--push-token-env", "SAVE_TOKEN"]).is_err());
+    assert!(
+        parse_args([
+            "--push-method",
+            "PATCH",
+            "--push-url",
+            "https://example.org/s"
+        ])
+        .is_err()
+    );
+    assert!(matches!(
+        parse_args([
+            "--push-url",
+            "https://example.org/s",
+            "--push-method",
+            "post",
+            "--push-token-env",
+            "SAVE_TOKEN",
+        ]),
+        Ok(CliAction::Run {
+            push: Some(PushOptions {
+                method: PushMethod::Post,
+                token_env: Some(ref var),
+                ..
+            }),
+            ..
+        }) if var == "SAVE_TOKEN"
+    ));
+}
+
+#[test]
+fn help_lists_the_push_options() {
+    for option in ["--push-url", "--push-method", "--push-token-env"] {
+        assert!(USAGE.contains(option), "{option} in the usage text");
+    }
 }

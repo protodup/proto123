@@ -25,7 +25,7 @@ pub use command::{
 };
 pub use document::{Document, Source, SourceFormat};
 pub use entry::{EntryError, classify_entry};
-pub use io::{Effect, FetchMode, Intent, IoError, Pending, PendingKind, UtcMillis};
+pub use io::{Effect, FetchMode, Intent, IoError, Pending, PendingKind, StartupConfig, UtcMillis};
 pub use menu::MenuState;
 pub use menu_catalog::{CATALOG_NATIVE, CATALOG_WEB, MenuKind, MenuNode, catalog};
 pub use point::{PointState, is_point_eligible};

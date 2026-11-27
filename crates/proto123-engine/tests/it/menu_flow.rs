@@ -46,7 +46,7 @@ fn slash_opens_menu_arrows_wrap_letters_activate_and_esc_steps_up() {
     assert_eq!(menu.highlighted, 0);
     assert_eq!(
         menu.second_line_text(CATALOG_NATIVE),
-        "New  Open  Save  Load URL  Quit"
+        "New  Open  Load URL  Save  Push Server  Quit"
     );
 
     // Left wraps around to View (index 4), Right wraps back to File (index 0).

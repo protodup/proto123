@@ -83,6 +83,11 @@ pub enum StringKey {
     MenuFileQuitDesc,
     StatusLoadCancelled,
     StatusPushFailed,
+    StatusPushing,
+    StatusPushed,
+    StatusPushNotConfigured,
+    MenuFilePushServer,
+    MenuFilePushServerDesc,
     StatusSaved,
     StatusDownloaded,
     StatusLoaded,
@@ -250,6 +255,11 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::StatusLoadDamaged => "{name} is damaged or not a valid .ods file ({detail})",
         StringKey::DiagFileNameEmpty => "Enter a file name",
         StringKey::StatusPushFailed => "Push to the server failed: {detail}",
+        StringKey::StatusPushing => "Sending {name} to the server...",
+        StringKey::StatusPushed => "Pushed {name} to the server",
+        StringKey::StatusPushNotConfigured => "Push Server is not configured for this app",
+        StringKey::MenuFilePushServer => "Push Server",
+        StringKey::MenuFilePushServerDesc => "Send the workbook to the configured server",
         StringKey::DiagTextTooLong => {
             "Text is longer than {limit} characters; shorten it to enter it"
         }

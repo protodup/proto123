@@ -34,6 +34,7 @@ pub enum CommandId {
     FileSave,
     FileOpen,
     FileLoadUrl,
+    FilePushServer,
     AppQuit,
     SheetAdd,
     SheetNext,
@@ -198,6 +199,11 @@ pub const REGISTRY: &[CommandSpec] = &[
     CommandSpec {
         id: CommandId::FileLoadUrl,
         name: "file.loadUrl",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::FilePushServer,
+        name: "file.pushServer",
         undoable: false,
     },
     CommandSpec {
@@ -442,6 +448,8 @@ pub enum Command {
     FileOpen,
     /// Asks for an address and loads the file it names (`file.loadUrl`).
     FileLoadUrl,
+    /// Sends the workbook to the configured push destination (`file.pushServer`).
+    FilePushServer,
     /// Quits the native app, asking first when there are unsaved changes (`app.quit`).
     AppQuit,
     SheetAdd,
@@ -530,6 +538,7 @@ impl Command {
             Self::FileSave => CommandId::FileSave,
             Self::FileOpen => CommandId::FileOpen,
             Self::FileLoadUrl => CommandId::FileLoadUrl,
+            Self::FilePushServer => CommandId::FilePushServer,
             Self::AppQuit => CommandId::AppQuit,
             Self::SheetAdd => CommandId::SheetAdd,
             Self::SheetNext => CommandId::SheetNext,

@@ -574,7 +574,11 @@ fn app_quit_without_changes_quits_and_with_changes_asks_first_focused_on_no() {
 #[test]
 fn app_quit_waits_for_a_push_but_not_for_a_fetch() {
     let mut s = session();
-    s.start_pending(PendingKind::Push).expect("nothing pending");
+    s.start_pending(PendingKind::Push {
+        name: "a.ods".to_owned(),
+        revision: 0,
+    })
+    .expect("nothing pending");
     s.dispatch(Command::AppQuit);
     assert_eq!(status_key(&s), Some(StringKey::StatusIoBusy));
     assert!(effects(&mut s).is_empty());

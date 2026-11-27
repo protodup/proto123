@@ -2,7 +2,9 @@
 //! arrives as raw primitives from `web/host.js` and is interpreted by the shared core.
 
 use crate::translate;
-use proto123_engine::{Command, Effect, FetchMode, HostKind, IoError, Redraw, Session, UtcMillis};
+use proto123_engine::{
+    Command, Effect, FetchMode, HostKind, IoError, Redraw, Session, StartupConfig, UtcMillis,
+};
 use proto123_theme::high_contrast;
 use proto123_tui::RawEvent;
 use proto123_tui::{CellMetrics, InputMapper, LayoutMap, RawKind, render};
@@ -143,6 +145,7 @@ impl WebEffect {
             Effect::CancelFetch { .. } => "cancelFetch",
             Effect::WriteFile { .. } => "writeFile",
             Effect::Download { .. } => "download",
+            Effect::Push { .. } => "push",
             Effect::UnsavedChanged(_) => "unsaved",
             Effect::Quit => "quit",
         }
@@ -155,7 +158,8 @@ impl WebEffect {
             | Effect::ReadFile { token, .. }
             | Effect::Fetch { token, .. }
             | Effect::CancelFetch { token }
-            | Effect::WriteFile { token, .. } => token as f64,
+            | Effect::WriteFile { token, .. }
+            | Effect::Push { token, .. } => token as f64,
             Effect::Download { .. } | Effect::UnsavedChanged(_) | Effect::Quit => 0.0,
         }
     }
@@ -167,10 +171,10 @@ impl WebEffect {
         }
     }
 
-    /// The suggested file name of a download.
+    /// The file name of a download or a push.
     pub fn name(&self) -> Option<String> {
         match &self.inner {
-            Effect::Download { name, .. } => Some(name.clone()),
+            Effect::Download { name, .. } | Effect::Push { name, .. } => Some(name.clone()),
             _ => None,
         }
     }
@@ -183,10 +187,10 @@ impl WebEffect {
         }
     }
 
-    /// The bytes of a download; empty for every other kind.
+    /// The bytes of a download or a push; empty for every other kind.
     pub fn bytes(&self) -> Vec<u8> {
         match &self.inner {
-            Effect::Download { bytes, .. } => bytes.clone(),
+            Effect::Download { bytes, .. } | Effect::Push { bytes, .. } => bytes.clone(),
             _ => Vec::new(),
         }
     }
@@ -299,23 +303,56 @@ fn apply_resize(
     finish(app, commands, false, now)
 }
 
-/// Starts the app inside `parent_id` at the given CSS size and device pixel ratio.
+/// What the page tells the core when it starts (contracts/wasm-bridge.md §2). The fields travel as
+/// one object so `start` stays within the argument limit, as `PointerInput` does.
+#[wasm_bindgen]
+pub struct StartOptions {
+    page_href: String,
+    initial_file: Option<String>,
+    allow_cross_origin: bool,
+    has_push: bool,
+}
+
+#[wasm_bindgen]
+impl StartOptions {
+    /// `page_href` is the page address: its `file` query names the file to load, else
+    /// `initial_file` does (FR-037). `has_push` says whether the page configured a Push Server
+    /// callback (FR-038).
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        page_href: &str,
+        initial_file: Option<String>,
+        allow_cross_origin: bool,
+        has_push: bool,
+    ) -> Self {
+        Self {
+            page_href: page_href.to_owned(),
+            initial_file,
+            allow_cross_origin,
+            has_push,
+        }
+    }
+}
+
+/// Starts the app inside `parent_id` at the given CSS size and device pixel ratio, then queues the
+/// startup load (FR-037). The startup effects leave in this reply.
 #[wasm_bindgen]
 pub fn start(
     parent_id: &str,
     css_w: u32,
     css_h: u32,
     dpr: f64,
+    options: &StartOptions,
     now_ms: f64,
-    page_url: &str,
-    allow_cross_origin: bool,
 ) -> Result<Reply, JsValue> {
     let mut session = Session::new(high_contrast(), HostKind::Web);
-    // The page's address decides which loads are same-origin (research R9, FR-036).
-    session.set_web_page(
-        (!page_url.is_empty()).then_some(page_url),
-        allow_cross_origin,
-    );
+    session.start(StartupConfig {
+        page_url: (!options.page_href.is_empty()).then(|| options.page_href.clone()),
+        initial_file: options.initial_file.clone(),
+        allow_cross_origin: options.allow_cross_origin,
+        push_configured: options.has_push,
+        startup_source: None,
+    });
     let theme_metrics = session.theme().metrics;
     let (terminal, metrics, mismatch) =
         make_terminal(parent_id, (css_w, css_h), dpr, &theme_metrics)?;
@@ -391,10 +428,38 @@ pub fn io_failed(token: f64, code: &str, http_status: u16, now_ms: f64) -> Resul
     )
 }
 
+/// The page's callback finished. `ok` reports success; otherwise `message` is the callback's error
+/// text, which the core cuts and cleans before it shows it (FR-038).
+#[wasm_bindgen]
+pub fn io_pushed(
+    token: f64,
+    ok: bool,
+    message: Option<String>,
+    now_ms: f64,
+) -> Result<Reply, JsValue> {
+    let result = if ok {
+        Ok(())
+    } else {
+        Err(message.unwrap_or_default())
+    };
+    run_io(
+        Command::IoPushed {
+            token: token as u64,
+            result,
+        },
+        now_ms,
+    )
+}
+
 /// The user closed the picker without choosing a file.
 #[wasm_bindgen]
 pub fn io_picker_cancelled(token: f64, now_ms: f64) -> Result<Reply, JsValue> {
-    run_io(Command::IoPickerCancelled { token: token as u64 }, now_ms)
+    run_io(
+        Command::IoPickerCancelled {
+            token: token as u64,
+        },
+        now_ms,
+    )
 }
 
 fn run_io(command: Command, now_ms: f64) -> Result<Reply, JsValue> {

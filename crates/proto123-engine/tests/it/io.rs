@@ -75,7 +75,11 @@ fn only_one_operation_is_pending_at_a_time() {
     let token = s
         .start_pending(PendingKind::ReadFile)
         .expect("nothing pending yet");
-    assert_eq!(s.start_pending(PendingKind::Push), Err(IoBusy));
+    let push = PendingKind::Push {
+        name: "a.ods".to_owned(),
+        revision: 0,
+    };
+    assert_eq!(s.start_pending(push), Err(IoBusy));
     assert_eq!(s.pending().map(|p| p.token), Some(token));
 }
 

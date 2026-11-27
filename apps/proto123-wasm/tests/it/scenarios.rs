@@ -2,7 +2,7 @@
 //! which go through the same translation the wasm exports use.
 
 use proto123_engine::{HostKind, Session};
-use proto123_testkit::scenarios::s002::{us1, us2, us3};
+use proto123_testkit::scenarios::s002::{us1, us2, us3, us4};
 use proto123_testkit::{
     TargetTranslate, check_target, replay_with_theme, scenarios, translate_script,
 };
@@ -279,5 +279,16 @@ fn us3_load_discard_and_failures_through_web_keys() {
         let script = (case.script)(HostKind::Web);
         let events = translate_script(&Web, &script).expect("web translation");
         us3::check(&case, HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
+    }
+}
+
+/// T099: startup from `?file=` and Push Server success and failure, through the web's DOM-shaped
+/// translation, end in the shared state on the web host.
+#[test]
+fn us4_startup_and_push_through_web_keys() {
+    for case in us4::cases() {
+        let script = (case.script)(HostKind::Web);
+        let events = translate_script(&Web, &script).expect("web translation");
+        us4::check(&case, HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
     }
 }

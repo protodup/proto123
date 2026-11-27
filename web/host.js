@@ -127,6 +127,25 @@ function lastSegment(url) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+// Push Server (FR-038): the page's callback receives the exact bytes a save would write, and the
+// file name. A rejection or an exception is the failure; its message is shown cut and cleaned by
+// the core. Everything the effect carries is read before the first await.
+handlers.push = (effect) => {
+  pushBytes(effect.token(), effect.name(), effect.bytes());
+};
+
+async function pushBytes(token, name, bytes) {
+  const app = window.wasmBindings;
+  let reply;
+  try {
+    await window.PROTO123_CONFIG.onSaveOds(bytes, name);
+    reply = app.io_pushed(token, true, undefined, Date.now());
+  } catch (error) {
+    reply = app.io_pushed(token, false, String(error?.message ?? error), Date.now());
+  }
+  run(reply);
+}
+
 // Leave-page protection while the workbook has unsaved changes (FR-061): the browser asks first.
 let leaveGuard = null;
 handlers.unsaved = (effect) => {
@@ -182,7 +201,17 @@ function modBits(e) {
 window.addEventListener("TrunkApplicationStarted", () => {
   const app = window.wasmBindings;
   const [w, h, dpr] = gridBox();
-  run(app.start("grid", w, h, dpr, Date.now(), location.href, crossOriginAllowed()));
+  // The page's address (for `?file=`), its configured default file, and its policies are read once
+  // here (contracts/wasm-bridge.md §1, §3). Startup effects leave in this reply.
+  const config = window.PROTO123_CONFIG ?? {};
+  const options = new app.StartOptions(
+    location.href,
+    config.initialFileUrl ?? null,
+    crossOriginAllowed(),
+    typeof config.onSaveOds === "function",
+  );
+  run(app.start("grid", w, h, dpr, options, Date.now()));
+  options.free();
 
   grid.addEventListener("keydown", (e) => {
     const consumed = run(app.on_key(e.key, e.shiftKey, e.ctrlKey, e.altKey, e.metaKey, e.timeStamp, Date.now()));
