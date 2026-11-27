@@ -1,4 +1,5 @@
-use proto123_coord::CellAddr;
+use proto123_calc::FIRST_SHEET;
+use proto123_coord::{CellAddr, SheetId};
 use proto123_model::CellContent;
 
 /// Minimal reversible mutation of a set of cells: `(addr, before, after)`.
@@ -23,18 +24,19 @@ impl CellDelta {
     }
 
     /// Changes to pass to `CalcBook::apply` when applying (doing or redoing) this delta.
-    pub fn after_changes(&self) -> Vec<(CellAddr, Option<CellContent>)> {
+    /// Deltas act on the first sheet until ops take a sheet (Spec 002 T031).
+    pub fn after_changes(&self) -> Vec<(SheetId, CellAddr, Option<CellContent>)> {
         self.changes
             .iter()
-            .map(|(addr, _, after)| (*addr, after.clone()))
+            .map(|(addr, _, after)| (FIRST_SHEET, *addr, after.clone()))
             .collect()
     }
 
     /// Changes to pass to `CalcBook::apply` when undoing this delta.
-    pub fn before_changes(&self) -> Vec<(CellAddr, Option<CellContent>)> {
+    pub fn before_changes(&self) -> Vec<(SheetId, CellAddr, Option<CellContent>)> {
         self.changes
             .iter()
-            .map(|(addr, before, _)| (*addr, before.clone()))
+            .map(|(addr, before, _)| (FIRST_SHEET, *addr, before.clone()))
             .collect()
     }
 }

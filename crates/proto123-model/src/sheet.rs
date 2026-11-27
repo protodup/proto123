@@ -62,6 +62,11 @@ impl Sheet {
         self.cells.is_empty()
     }
 
+    /// Every populated cell, in no particular order.
+    pub fn iter(&self) -> impl Iterator<Item = (CellAddr, &Cell)> {
+        self.cells.iter().map(|(addr, cell)| (*addr, cell))
+    }
+
     pub fn populated(&self) -> usize {
         self.cells.len()
     }

@@ -1,5 +1,5 @@
 use proto123_coord::SheetId;
-use proto123_model::{ColWidth, NameRule, Workbook, WorkbookError, Worksheet, MAX_SHEETS};
+use proto123_model::{ColWidth, MAX_SHEETS, NameRule, Workbook, WorkbookError, Worksheet};
 
 fn names(wb: &Workbook) -> Vec<String> {
     wb.sheets().iter().map(|s| s.name.clone()).collect()

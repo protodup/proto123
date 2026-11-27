@@ -1,5 +1,5 @@
 use crate::delta::CellDelta;
-use proto123_calc::CalcBook;
+use proto123_calc::{CalcBook, CellKey, FIRST_SHEET};
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW};
 use proto123_formula::MoveHost;
 use proto123_model::CellContent;
@@ -38,7 +38,7 @@ impl Op {
 }
 
 fn plan_set_cell(calc: &CalcBook, addr: CellAddr, after: Option<CellContent>) -> CellDelta {
-    let before = calc.content(addr).cloned();
+    let before = calc.content(FIRST_SHEET, addr).cloned();
     if before == after {
         return CellDelta::default();
     }
@@ -194,17 +194,21 @@ fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
         planned.insert(new_addr, Some(next));
     }
 
-    let mut dependents: HashSet<CellAddr> =
-        calc.graph().dependents_of_range(src).into_iter().collect();
-    dependents.extend(calc.graph().dependents_of_range(dest_rect));
+    // Until ops act on a chosen sheet (Spec 002 T031), only first-sheet formulas move.
+    let mut dependents: HashSet<CellKey> = calc
+        .graph()
+        .dependents_of_range(FIRST_SHEET, src)
+        .into_iter()
+        .collect();
+    dependents.extend(calc.graph().dependents_of_range(FIRST_SHEET, dest_rect));
     for dep in dependents {
-        if src.contains(dep) || dest_rect.contains(dep) {
+        if dep.sheet != FIRST_SHEET || src.contains(dep.addr) || dest_rect.contains(dep.addr) {
             continue;
         }
-        if let Some(CellContent::Formula(f)) = calc.content(dep) {
+        if let Some(CellContent::Formula(f)) = calc.content(dep.sheet, dep.addr) {
             let rewritten = f.remap_move(src, dc, dr, dest_rect, SINGLE_SHEET_MOVE);
             if rewritten != *f {
-                planned.insert(dep, Some(CellContent::Formula(rewritten)));
+                planned.insert(dep.addr, Some(CellContent::Formula(rewritten)));
             }
         }
     }
@@ -215,7 +219,7 @@ fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
 fn build_delta(calc: &CalcBook, planned: BTreeMap<CellAddr, Option<CellContent>>) -> CellDelta {
     let mut changes = Vec::new();
     for (addr, after) in planned {
-        let before = calc.content(addr).cloned();
+        let before = calc.content(FIRST_SHEET, addr).cloned();
         if before != after {
             changes.push((addr, before, after));
         }

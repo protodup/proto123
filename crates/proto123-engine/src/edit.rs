@@ -69,7 +69,7 @@ impl Session {
         }
         let buffer = self
             .calc()
-            .content(self.active())
+            .content(self.active_sheet(), self.active())
             .map(|c| c.formula_bar_text())
             .unwrap_or_default();
         let len = char_len(&buffer);

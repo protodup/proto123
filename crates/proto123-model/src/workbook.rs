@@ -149,10 +149,10 @@ impl Workbook {
 
     /// The sheet whose name equals `name` ignoring case.
     pub fn find(&self, name: &str) -> Option<SheetId> {
-        let wanted = fold(name);
+        let wanted = fold_name(name);
         self.sheets
             .iter()
-            .find(|s| fold(&s.name) == wanted)
+            .find(|s| fold_name(&s.name) == wanted)
             .map(|s| s.id)
     }
 
@@ -242,7 +242,7 @@ impl Workbook {
     }
 }
 
-/// Case-insensitive key for name comparison.
-fn fold(name: &str) -> String {
+/// Case-insensitive key for sheet-name comparison.
+pub fn fold_name(name: &str) -> String {
     name.chars().flat_map(char::to_lowercase).collect()
 }

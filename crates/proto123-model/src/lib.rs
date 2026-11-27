@@ -8,5 +8,5 @@ pub use content::{Alignment, CellContent};
 pub use sheet::{Cell, Sheet};
 pub use workbook::{
     ColWidth, ColumnRun, ColumnRuns, DocMeta, MAX_NAME_CHARS, MAX_SHEETS, NameRule, Workbook,
-    WorkbookError, Worksheet,
+    WorkbookError, Worksheet, fold_name,
 };

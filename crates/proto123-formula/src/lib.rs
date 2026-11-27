@@ -17,6 +17,7 @@ pub use eval::{CellSource, evaluate};
 pub use openformula::{Construct, OfError, parse_of, print_of};
 pub use parser::{MAX_DEPTH, MAX_LEN, ParseError, ParseErrorKind};
 pub use protected::ProtectedFormula;
+pub use refs::{FormulaRef, RefTarget};
 pub use rewrite::{MoveHost, RefRemap};
 
 use proto123_coord::{CellRange, RefAddr};

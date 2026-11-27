@@ -1,6 +1,6 @@
 use crate::book::{Book, HOST};
 use proto123_coord::CellRange;
-use proto123_formula::{Flavour, Formula, evaluate};
+use proto123_formula::{Flavour, Formula, RefTarget, evaluate};
 use proto123_value::{ErrorKind, MAX_TEXT, Value};
 
 fn run(body: &str, book: &Book) -> Value {
@@ -83,9 +83,14 @@ fn formula_reading_empty_is_zero_at_top_level() {
 #[test]
 fn references_list_cells_and_ranges() {
     let f = Formula::parse("SUM(A1:A2)+B3", Flavour::Canonical).unwrap();
-    let (cells, ranges) = f.references();
-    assert_eq!(cells.len(), 1);
-    assert_eq!(ranges, vec![CellRange::parse("A1:A2").unwrap()]);
+    let targets: Vec<RefTarget> = f.references().iter().map(|r| r.target).collect();
+    assert_eq!(
+        targets,
+        vec![
+            RefTarget::Range(CellRange::parse("A1:A2").unwrap()),
+            RefTarget::Cell(proto123_coord::RefAddr::parse("B3").unwrap().addr),
+        ]
+    );
 }
 
 #[test]

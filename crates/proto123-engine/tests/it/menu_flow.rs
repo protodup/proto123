@@ -1,4 +1,5 @@
 use crate::common::{addr, enter, session, type_keys};
+use proto123_calc::FIRST_SHEET;
 use proto123_engine::{CATALOG, Command, Mode, PromptButton, Redraw, StringKey, text};
 use proto123_theme::ThemeId;
 use proto123_tui::{InputMapper, Key, Mods, RawEvent, RawKind, render};
@@ -68,12 +69,12 @@ fn slash_opens_menu_arrows_wrap_letters_activate_and_esc_steps_up() {
     // `/ R E` erases the selection.
     type_keys(&mut s, "42");
     s.dispatch(Command::CellCommitEdit(proto123_engine::Then::Stay));
-    assert_eq!(s.calc().value(addr("A1")), Value::Number(42.0));
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Number(42.0));
     send_key(&mut s, &mut mapper, Key::Char('/'));
     send_key(&mut s, &mut mapper, Key::Char('R'));
     send_key(&mut s, &mut mapper, Key::Char('E'));
     assert_eq!(s.mode(), Mode::Ready);
-    assert_eq!(s.calc().value(addr("A1")), Value::Empty);
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Empty);
 
     // `/ R C` opens the Copy prompt.
     send_key(&mut s, &mut mapper, Key::Char('/'));
@@ -109,7 +110,7 @@ fn file_new_prompts_only_when_non_empty_defaults_to_no_and_clears_undo() {
     // Pressing Enter immediately chooses default (No / Cancel), keeping content.
     send_key(&mut s, &mut mapper, Key::Enter);
     assert_eq!(s.mode(), Mode::Ready);
-    assert_eq!(s.calc().value(addr("A1")), Value::Number(99.0));
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Number(99.0));
 
     // Confirming with Tab -> Enter clears workbook and undo history.
     send_key(&mut s, &mut mapper, Key::Char('/'));

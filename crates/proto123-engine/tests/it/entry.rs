@@ -1,10 +1,11 @@
 use crate::common::{addr, enter, session, type_keys};
+use proto123_calc::FIRST_SHEET;
 use proto123_engine::{CaretKey, Command, Mode, Then, classify_entry};
 use proto123_model::{Alignment, CellContent};
 use proto123_value::Value;
 
 fn value_at(s: &proto123_engine::Session, a: &str) -> Value {
-    s.calc().value(addr(a))
+    s.calc().value(FIRST_SHEET, addr(a))
 }
 
 #[test]
@@ -47,7 +48,7 @@ fn quote_prefixes_choose_alignment_and_keep_the_prefix_for_the_formula_bar() {
     let mut s = session();
     type_keys(&mut s, "^Title");
     enter(&mut s);
-    let content = s.calc().content(addr("A1")).cloned();
+    let content = s.calc().content(FIRST_SHEET, addr("A1")).cloned();
     assert_eq!(
         content,
         Some(CellContent::Label {
@@ -103,7 +104,7 @@ fn erasing_the_buffer_clears_the_cell() {
         s.dispatch(Command::CellEditCaret(CaretKey::Backspace));
     }
     enter(&mut s);
-    assert!(s.calc().content(addr("A1")).is_none());
+    assert!(s.calc().content(FIRST_SHEET, addr("A1")).is_none());
 }
 
 #[test]

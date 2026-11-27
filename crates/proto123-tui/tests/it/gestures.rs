@@ -468,7 +468,9 @@ fn formula_bar_click_positions_caret_and_pointing_updates_live_then_click_commit
     assert_eq!(s.mode(), Mode::Ready);
     assert_eq!(s.active(), addr("C1"));
     assert_eq!(
-        s.calc().content(addr("B1")).map(|c| c.formula_bar_text()),
+        s.calc()
+            .content(s.active_sheet(), addr("B1"))
+            .map(|c| c.formula_bar_text()),
         Some("=SUM(B2:B9)".to_owned())
     );
 }
@@ -498,7 +500,10 @@ fn menu_hover_click_and_click_outside_and_prompt_grid_drag_work() {
             mods: Mods::default(),
         },
     );
-    assert_eq!(s.calc().value(addr("A1")), Value::Number(77.0));
+    assert_eq!(
+        s.calc().value(s.active_sheet(), addr("A1")),
+        Value::Number(77.0)
+    );
 
     // Hover over Range in root bar -> highlights and shows row 2 preview.
     let range_pos = menu_pos(&l, "Range", &s);
@@ -620,7 +625,7 @@ fn menu_hover_click_and_click_outside_and_prompt_grid_drag_work() {
         },
     );
     assert_eq!(s.mode(), Mode::Ready);
-    assert_eq!(s.calc().value(addr("A1")), Value::Empty);
+    assert_eq!(s.calc().value(s.active_sheet(), addr("A1")), Value::Empty);
 
     // Prompt grid click/drag fills range text.
     s.dispatch(Command::RangeCopy);

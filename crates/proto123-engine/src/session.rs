@@ -6,8 +6,8 @@ use crate::menu::MenuState;
 use crate::point::PointState;
 use crate::prompt::Prompt;
 use crate::strings::{StringKey, text};
-use proto123_calc::CalcBook;
-use proto123_coord::{CellAddr, CellRange};
+use proto123_calc::{CalcBook, FIRST_SHEET};
+use proto123_coord::{CellAddr, CellRange, SheetId};
 use proto123_ops::UndoStack;
 use proto123_theme::{GlyphSet, Theme, ThemeId, for_id};
 
@@ -141,6 +141,12 @@ impl Session {
 
     pub fn calc(&self) -> &CalcBook {
         &self.calc
+    }
+
+    /// The sheet keyboard entry, the grid, and the status line act on. Always the first sheet
+    /// until per-sheet views land (Spec 002 T034).
+    pub fn active_sheet(&self) -> SheetId {
+        FIRST_SHEET
     }
 
     pub fn mode(&self) -> Mode {

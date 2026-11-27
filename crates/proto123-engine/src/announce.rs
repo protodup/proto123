@@ -66,9 +66,16 @@ pub(crate) fn build_announcement(session: &Session) -> String {
             .replace("{mode}", mode_str)
     } else {
         let addr = session.active().to_string();
-        match session.calc().content(session.active()) {
+        match session
+            .calc()
+            .content(session.active_sheet(), session.active())
+        {
             Some(CellContent::Formula(f)) => {
-                let val = format_value_full(&session.calc().value(session.active()));
+                let val = format_value_full(
+                    &session
+                        .calc()
+                        .value(session.active_sheet(), session.active()),
+                );
                 text(StringKey::AnnounceCellFormula)
                     .replace("{addr}", &addr)
                     .replace("{formula}", &f.canonical)
@@ -76,17 +83,23 @@ pub(crate) fn build_announcement(session: &Session) -> String {
                     .replace("{mode}", mode_str)
             }
             Some(CellContent::Protected(p)) => {
-                let val = format_value_full(&session.calc().value(session.active()));
+                let val = format_value_full(
+                    &session
+                        .calc()
+                        .value(session.active_sheet(), session.active()),
+                );
                 text(StringKey::AnnounceCellFormula)
                     .replace("{addr}", &addr)
                     .replace("{formula}", &p.formula_bar_text())
                     .replace("{value}", &val)
                     .replace("{mode}", mode_str)
             }
-            Some(
-                CellContent::Number(_) | CellContent::Bool(_) | CellContent::Typed(_),
-            ) => {
-                let val = format_value_full(&session.calc().value(session.active()));
+            Some(CellContent::Number(_) | CellContent::Bool(_) | CellContent::Typed(_)) => {
+                let val = format_value_full(
+                    &session
+                        .calc()
+                        .value(session.active_sheet(), session.active()),
+                );
                 text(StringKey::AnnounceCellValue)
                     .replace("{addr}", &addr)
                     .replace("{value}", &val)

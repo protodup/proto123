@@ -53,7 +53,7 @@ fn control_text(session: &Session) -> (String, Option<usize>) {
     (
         session
             .calc()
-            .content(session.active())
+            .content(session.active_sheet(), session.active())
             .map(|c| c.formula_bar_text())
             .unwrap_or_default(),
         None,
@@ -224,7 +224,7 @@ pub fn render(session: &Session, area: Rect, buf: &mut Buffer) -> LayoutMap {
                 break;
             };
             let x = area.x + row_w + i * col_w;
-            let value = session.calc().value(addr);
+            let value = session.calc().value(session.active_sheet(), addr);
             let is_active = addr == active;
             let is_selected = has_multi_sel && selection.contains(addr);
             let is_error = matches!(value, Value::Error(_));
@@ -509,7 +509,7 @@ fn cell_text(
     let width = usize::from(col_w);
     match value {
         Value::Text(s) => {
-            let align = match session.calc().content(addr) {
+            let align = match session.calc().content(session.active_sheet(), addr) {
                 Some(CellContent::Label { align, .. }) => *align,
                 _ => Alignment::Left,
             };
@@ -525,7 +525,7 @@ fn cell_text(
                     else {
                         break;
                     };
-                    if session.calc().value(neighbour) != Value::Empty {
+                    if session.calc().value(session.active_sheet(), neighbour) != Value::Empty {
                         break;
                     }
                     span = span.saturating_add(col_w);

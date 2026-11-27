@@ -1,4 +1,5 @@
 use crate::common::{addr, enter, session, type_keys};
+use proto123_calc::FIRST_SHEET;
 use proto123_coord::CellRange;
 use proto123_engine::{CaretKey, Command, Mode, PromptButton, StringKey, Then};
 use proto123_theme::high_contrast;
@@ -107,18 +108,18 @@ fn delete_erases_selection_and_undo_redo_restore_without_nav_steps() {
 
     // Navigation and selection create no extra undo steps beyond the 2 edits.
     s.dispatch(Command::RangeErase);
-    assert_eq!(s.calc().value(addr("A1")), Value::Empty);
-    assert_eq!(s.calc().value(addr("A2")), Value::Empty);
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Empty);
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A2")), Value::Empty);
 
     // Undo restores both erased cells in 1 step.
     s.dispatch(Command::EditUndo);
-    assert_eq!(s.calc().value(addr("A1")), Value::Number(10.0));
-    assert_eq!(s.calc().value(addr("A2")), Value::Number(20.0));
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Number(10.0));
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A2")), Value::Number(20.0));
 
     // Redo erases them again.
     s.dispatch(Command::EditRedo);
-    assert_eq!(s.calc().value(addr("A1")), Value::Empty);
-    assert_eq!(s.calc().value(addr("A2")), Value::Empty);
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A1")), Value::Empty);
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("A2")), Value::Empty);
 
     // Undo back to A1=10, A2=20, then undo A2, then undo A1 -> nothing left to undo.
     s.dispatch(Command::EditUndo);
@@ -152,10 +153,12 @@ fn copy_and_move_prompts_prefill_accept_typed_and_pointed_refs_and_esc_cancels()
     s.dispatch(Command::PromptSubmit);
     assert_eq!(s.mode(), Mode::Ready);
     assert_eq!(
-        s.calc().content(addr("B5")).map(|c| c.formula_bar_text()),
+        s.calc()
+            .content(FIRST_SHEET, addr("B5"))
+            .map(|c| c.formula_bar_text()),
         Some("=A5*2".to_owned())
     );
-    assert_eq!(s.calc().value(addr("B1")), Value::Number(10.0));
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("B1")), Value::Number(10.0));
 
     // Pointing with arrows in Move prompt, then Esc leaves no change.
     s.dispatch(Command::NavSelectCell(addr("B1")));
@@ -170,8 +173,8 @@ fn copy_and_move_prompts_prefill_accept_typed_and_pointed_refs_and_esc_cancels()
     assert_eq!(s.prompt().map(|p| p.text()), Some("D1"));
     s.dispatch(Command::PromptCancel);
     assert_eq!(s.mode(), Mode::Ready);
-    assert_eq!(s.calc().value(addr("D1")), Value::Empty);
-    assert_eq!(s.calc().value(addr("B1")), Value::Number(10.0));
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("D1")), Value::Empty);
+    assert_eq!(s.calc().value(FIRST_SHEET, addr("B1")), Value::Number(10.0));
 
     // Cancel button focus also cancels on submit.
     s.dispatch(Command::RangeCopy);

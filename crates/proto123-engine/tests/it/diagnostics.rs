@@ -1,4 +1,5 @@
 use crate::common::{addr, session, type_keys};
+use proto123_calc::FIRST_SHEET;
 use proto123_engine::{Command, Mode, Status, StatusKind, StringKey, Then, text};
 use proto123_value::Value;
 
@@ -22,7 +23,7 @@ fn quote_prefix_stores_the_text_as_a_left_label() {
     type_keys(&mut s, "'123 Main St");
     s.dispatch(Command::CellCommitEdit(Then::Stay));
     assert_eq!(
-        s.calc().value(addr("A1")),
+        s.calc().value(FIRST_SHEET, addr("A1")),
         Value::Text("123 Main St".into())
     );
 }
@@ -32,7 +33,10 @@ fn scientific_entry_stores_a_number() {
     let mut s = session();
     type_keys(&mut s, "1.5E3");
     s.dispatch(Command::CellCommitEdit(Then::Stay));
-    assert_eq!(s.calc().value(addr("A1")), Value::Number(1500.0));
+    assert_eq!(
+        s.calc().value(FIRST_SHEET, addr("A1")),
+        Value::Number(1500.0)
+    );
 }
 
 #[test]
@@ -42,7 +46,7 @@ fn escape_abandons_a_bad_entry() {
     s.dispatch(Command::CellCommitEdit(Then::Stay));
     s.dispatch(Command::CellCancelEdit);
     assert_eq!(s.mode(), Mode::Ready);
-    assert!(s.calc().content(addr("A1")).is_none());
+    assert!(s.calc().content(FIRST_SHEET, addr("A1")).is_none());
 }
 
 #[test]

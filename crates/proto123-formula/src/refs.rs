@@ -4,14 +4,26 @@ use crate::Formula;
 use crate::ast::{Expr, SheetSpan, same_name};
 use proto123_coord::{CellAddr, CellRange};
 
+/// The cells one reference reads: a single cell or a rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefTarget {
+    Cell(CellAddr),
+    Range(CellRange),
+}
+
+/// One reference a formula reads: its sheet part (`None` is the host sheet) and its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FormulaRef<'a> {
+    pub sheet: Option<&'a SheetSpan>,
+    pub target: RefTarget,
+}
+
 impl Formula {
-    /// Every single-cell and range reference the formula reads, in source order. Sheet parts
-    /// are not reported here; the graph keys references by sheet (Spec 002 T028).
-    pub fn references(&self) -> (Vec<CellAddr>, Vec<CellRange>) {
-        let mut cells = Vec::new();
-        let mut ranges = Vec::new();
-        collect(&self.expr, &mut cells, &mut ranges);
-        (cells, ranges)
+    /// Every cell and range reference the formula reads, in source order, with its sheet part.
+    pub fn references(&self) -> Vec<FormulaRef<'_>> {
+        let mut out = Vec::new();
+        collect(&self.expr, &mut out);
+        out
     }
 
     /// Every sheet name the formula mentions, each listed once (ignoring case), in source
@@ -23,18 +35,24 @@ impl Formula {
     }
 }
 
-fn collect(expr: &Expr, cells: &mut Vec<CellAddr>, ranges: &mut Vec<CellRange>) {
+fn collect<'a>(expr: &'a Expr, out: &mut Vec<FormulaRef<'a>>) {
     match expr {
-        Expr::Ref { at, .. } => cells.push(at.addr),
-        Expr::Range { start, end, .. } => ranges.push(CellRange::new(start.addr, end.addr)),
-        Expr::Unary(_, operand) => collect(operand, cells, ranges),
+        Expr::Ref { sheet, at } => out.push(FormulaRef {
+            sheet: sheet.as_ref(),
+            target: RefTarget::Cell(at.addr),
+        }),
+        Expr::Range { sheet, start, end } => out.push(FormulaRef {
+            sheet: sheet.as_ref(),
+            target: RefTarget::Range(CellRange::new(start.addr, end.addr)),
+        }),
+        Expr::Unary(_, operand) => collect(operand, out),
         Expr::Binary(_, lhs, rhs) => {
-            collect(lhs, cells, ranges);
-            collect(rhs, cells, ranges);
+            collect(lhs, out);
+            collect(rhs, out);
         }
         Expr::Call { args, .. } => {
             for arg in args {
-                collect(arg, cells, ranges);
+                collect(arg, out);
             }
         }
         Expr::Number(_) | Expr::Text(_) | Expr::Bool(_) | Expr::ErrorLit(_) => {}
