@@ -86,4 +86,9 @@ cargo run --release -p proto123-tui --example frame_budget -- --sheets 3 --cells
 cargo test --release -p proto123-engine --test it io_perf -- --ignored   # 3 sheets, 100,000 cells in all, a quarter formulas: open+recalc < 2 s, save < 2 s
 ```
 
-The browser timing for SC-004 is measured by hand with `performance.now()` around `io_loaded` for the same generated workbook.
+`io_perf` also writes the workbooks it generates (3 sheets with 100,000 cells in all, and 3 sheets × 10,000 cells) as `.ods` files to `CARGO_TARGET_TMPDIR` and prints their paths. Serve them next to the release web build and measure by hand, because constitution Principle I sets the budget for every target:
+
+1. SC-004: `performance.now()` around `io_loaded` for the 100,000-cell file (open and recalculate < 2 s), and around the call that returns the `Download` effect for `Ctrl+S` (save < 2 s).
+2. SC-008: open the 3 × 10,000-cell file and record a DevTools Performance trace of 20 sheet switches (`Ctrl+PgDn`/`Ctrl+PgUp`) and 20 edits of a cell that other sheets depend on. Input-to-frame p99 must be ≤ 16 ms for each.
+
+A p99 over 16 ms, or a time over 2 s, on either target means the slice is not complete.

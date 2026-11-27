@@ -105,7 +105,7 @@ crates/
 ├── proto123-csv/        L3  NEW: read_csv (import only)
 ├── proto123-engine/     L4  + document.rs, files.rs (detect/decode/encode), io.rs (Intent/Effect/Pending), url.rs, sheets.rs, file_cmds.rs; prompts generalized; Status args; strings
 ├── proto123-tui/        L5  + tab bar widget + tab_window(), HitTarget::{SheetTab,AddSheet,TabMarker}, InputMapper bindings, hover
-└── proto123-testkit/    support  + FakeHost, scenarios us1/us2/us3/us5/us8 (Spec 002), odf validator, zipbuild, .expect parser
+└── proto123-testkit/    support  + FakeHost, scenarios s002/us1–us5 and us8 (Spec 002), odf validator, zipbuild, .expect parser
 apps/
 ├── proto123-wasm/       L6  Reply/WebEffect, io_* exports, start() config
 └── proto123-term/       L6  args (FILE|URL, --push-*), fs adapter (atomic save), http worker (ureq), poll loop, app.quit

@@ -37,6 +37,7 @@ Spec 001 delivered one in-memory worksheet that is lost on reload. This slice ma
 - A file that is not a package but is named like one (`.ods`, `.xlsx`, …) is rejected as corrupt, not read as CSV (FR-032).
 - Native Quit is also `File → Quit`, so it is reachable by mouse (FR-014, FR-051, FR-061).
 - ODF durations with a day field are accepted (a day is 24 hours); only year and month fields are rejected.
+- Native Quit is refused while a push is in progress, so a push is never cut off mid-request (FR-061).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -270,8 +271,8 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 
 **CSV and TSV (import only)**
 
-- **FR-031**: CSV/TSV import MUST follow RFC 4180 (quoted fields, doubled quotes, delimiters and line breaks inside quotes, LF or CRLF line ends), MUST accept UTF-8 with or without a byte-order mark, and MUST classify each field in this order: empty → empty cell; starts with `=` → formula (if it does not parse, it is kept as text and counted in one load warning); starts with `'` → text without the `'`; a plain number (Spec 001 FR-004) that does not have leading zeros (`007`, which stays text) → number; a plain number followed by `%` → percentage; an ISO 8601 date or date-time → date; a time `HH:MM` or `HH:MM:SS` → time; `TRUE` or `FALSE`, ignoring case → Boolean; anything else → text. Quoting a field does not change its classification. Surrounding spaces are ignored when matching numbers, percentages, dates, and times; labels keep the field text exactly.
-- **FR-032**: The delimiter MUST be the tab for `.tsv` and `.tab` sources and the comma otherwise. The format MUST be detected from the content first: a ZIP package with the ODF spreadsheet media-type entry is `.ods`; a ZIP package whose main part is a spreadsheet workbook (FR-055) is `.xlsx`; any other ZIP package is rejected; a compound file (legacy binary or encrypted workbook) is rejected (FR-058); a file that is not a package but whose extension names a package format (`.ods`, `.odt`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, and similar) is rejected as corrupt; anything else is read as CSV or TSV by extension. A mismatch between extension and content follows the content.
+- **FR-031**: CSV/TSV import MUST follow RFC 4180 (quoted fields, doubled quotes, delimiters and line breaks inside quotes, LF or CRLF line ends), MUST accept UTF-8 with or without a byte-order mark, and MUST classify each field in this order: empty → empty cell; starts with `=` → formula (if it does not parse, it is kept as text and counted in one load warning); starts with `'` → text without the `'`; a plain number (Spec 001 FR-004) that does not have leading zeros (`007`, which stays text) → number; a plain number followed by `%` → percentage; an ISO 8601 date or date-time (a space may replace the `T`) → date; a time `HH:MM` or `HH:MM:SS` → time; `TRUE` or `FALSE`, ignoring case → Boolean; anything else → text. Quoting a field does not change its classification. Surrounding spaces are ignored when matching numbers, percentages, dates, and times; labels keep the field text exactly.
+- **FR-032**: The delimiter MUST be the tab for `.tsv` and `.tab` sources and the comma otherwise. The format MUST be detected from the content first: a ZIP package with the ODF spreadsheet media-type entry is `.ods`; a ZIP package whose main part is a spreadsheet workbook (FR-055) is `.xlsx`; any other ZIP package is rejected; a compound file (legacy binary or encrypted workbook) is rejected (FR-058); a file that is not a package but whose extension names a package format (`.ods`, `.ots`, `.odt`, `.xlsx`, `.xlsm`, `.xlsb`, or `.xls`, research R18) is rejected as corrupt; anything else is read as CSV or TSV by extension. A mismatch between extension and content follows the content.
 - **FR-033**: *(Withdrawn during planning: CSV/TSV export is out of scope, constitution Principle IV. See Clarifications.)*
 
 **Display of the new value types**
@@ -327,7 +328,7 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 
 **Leaving the app**
 
-- **FR-061**: On the native target, Quit (`Ctrl+Q` and `File → Quit`) MUST be a registered command. When the workbook has unsaved changes (FR-015), it MUST ask for confirmation, with cancel as the default, before exiting. On the web, the core MUST tell the host whenever the unsaved state changes. While there are unsaved changes, the host MUST turn on the browser's built-in leave-page prompt, and it MUST turn the prompt off when there are none. The page draws no dialog of its own on close.
+- **FR-061**: On the native target, Quit (`Ctrl+Q` and `File → Quit`) MUST be a registered command. When the workbook has unsaved changes (FR-015), it MUST ask for confirmation, with cancel as the default, before exiting. While a push is in progress, native Quit MUST be refused with a message, so a push is never cut off mid-request; the 30-second HTTP timeout bounds the wait. On the web, the core MUST tell the host whenever the unsaved state changes. While there are unsaved changes, the host MUST turn on the browser's built-in leave-page prompt, and it MUST turn the prompt off when there are none. The page draws no dialog of its own on close.
 
 ### Key Entities
 

@@ -229,6 +229,9 @@ TextKind    = SavePath | OpenPath | Url | SheetName(SheetId)
 ### Command (changed)
 `Command` derives `Clone` instead of `Copy`, because I/O results carry bytes and strings. New variants: [contracts/commands.md](contracts/commands.md).
 
+### Menu catalog (changed, FR-014, FR-051)
+The single `CATALOG` const becomes two static trees, `CATALOG_NATIVE` and `CATALOG_WEB`, returned by `catalog(HostKind) -> &'static [MenuNode]`. They share every branch constant except `File`: the native list ends with `Quit` (`Q`, `app.quit`), and the web list has no `Quit`. Every reader of the tree (`menu.rs`, `announce.rs`, `proto123-tui`'s `render.rs`, and the engine tests) takes it from `catalog(session.host_kind())`. `menu::verify` checks both trees, in tests and in `cargo xtask menu-commands`.
+
 ---
 
 ## L5 — `proto123-tui`
