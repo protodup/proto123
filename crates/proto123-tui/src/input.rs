@@ -208,6 +208,14 @@ impl InputMapper {
                     _ => Vec::new(),
                 }
             }
+            HitTarget::PromptField { char_index } => {
+                self.drag = None;
+                self.last_press = None;
+                match session.prompt() {
+                    Some(Prompt::Text { .. }) => vec![Command::PromptCaretAt(char_index)],
+                    _ => Vec::new(),
+                }
+            }
             HitTarget::PromptButton(btn) => {
                 self.drag = None;
                 self.last_press = None;
@@ -495,11 +503,37 @@ fn map_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
     }
 }
 
+/// Keys in a single-line text prompt: typing, caret movement, and focus between buttons.
+fn map_text_key(key: Key, mods: Mods, prompt: &Prompt) -> Vec<Command> {
+    match key {
+        Key::Enter => vec![Command::PromptSubmit],
+        Key::Esc => vec![Command::PromptCancel],
+        Key::Tab | Key::BackTab => {
+            let next = match prompt.focus() {
+                Some(PromptButton::Ok) => PromptButton::Cancel,
+                _ => PromptButton::Ok,
+            };
+            vec![Command::PromptFocus(next)]
+        }
+        Key::Left => vec![Command::PromptCaret(CaretKey::Left)],
+        Key::Right => vec![Command::PromptCaret(CaretKey::Right)],
+        Key::Home => vec![Command::PromptCaret(CaretKey::Home)],
+        Key::End => vec![Command::PromptCaret(CaretKey::End)],
+        Key::Backspace => vec![Command::PromptCaret(CaretKey::Backspace)],
+        Key::Delete => vec![Command::PromptCaret(CaretKey::Delete)],
+        Key::Char(c) if plain(mods) => vec![Command::PromptInput(c)],
+        _ => Vec::new(),
+    }
+}
+
 fn map_dialog_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
     let Some(prompt) = session.prompt() else {
         return Vec::new();
     };
-    if let Prompt::ConfirmNew { focus } = prompt {
+    if let Prompt::Text { .. } = prompt {
+        return map_text_key(key, mods, prompt);
+    }
+    if let Prompt::Confirm { focus, .. } = prompt {
         return match key {
             Key::Enter => vec![Command::PromptSubmit],
             Key::Esc => vec![Command::PromptCancel],

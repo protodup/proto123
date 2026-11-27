@@ -73,6 +73,8 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `menu.close` | Dismiss menu without changes | `Esc` at root | Click outside menu | `N/A` | `N/A` | `[x]` |
 | `prompt.input` | Type into active prompt field | Printable key in `DIALOG` | `N/A` | `N/A` | `N/A` | `[x]` |
 | `prompt.caret` | Move caret / edit prompt text | `Left`/`Right`/`Home`/`End`/`Backspace`/`Delete` | `N/A` | `N/A` | `N/A` | `[x]` |
+| `prompt.caretAt` | Move a text prompt caret to the clicked character, clamped to the text end | `N/A` | Click in text field | `N/A` | `N/A` | `[x]` |
+| `prompt.openText` | Open a single-line text prompt (`TextKind`) | `N/A` | `N/A` | `N/A` | `N/A` | `[ ]` (no entry point until US1) |
 | `prompt.submit` | Submit active dialog prompt | `Enter` | Click `[OK]` / `[Yes]` | `N/A` | `N/A` | `[x]` |
 | `prompt.cancel` | Cancel active dialog prompt | `Esc` | Click `[Cancel]` / `[No]` | `N/A` | `N/A` | `[x]` |
 | `prompt.focus` | Focus a dialog button | `Tab` / `Left` / `Right` | Hover button | `N/A` | `N/A` | `[x]` |

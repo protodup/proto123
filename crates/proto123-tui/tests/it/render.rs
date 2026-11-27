@@ -101,3 +101,74 @@ fn numbers_are_right_aligned_in_nine_columns() {
         line(&buf, 3)
     );
 }
+
+// Dialog prompts (Spec 002 T033): the text field's caret and the focus marker on every button.
+
+use proto123_engine::{Prompt, PromptButton, TextKind};
+use ratatui::style::Modifier;
+
+fn button_line(buf: &Buffer, label: &str) -> Option<String> {
+    let area = *buf.area();
+    (0..area.height)
+        .map(|y| line(buf, y))
+        .find(|l| l.contains(label))
+}
+
+#[test]
+fn the_text_caret_is_drawn_at_its_character_position() {
+    let mut s = sized_session();
+    s.dispatch(Command::PromptOpenText {
+        kind: TextKind::SavePath,
+        initial: "abc".to_owned(),
+    });
+    let area = Rect::new(0, 0, 80, 24);
+    let mut buf = Buffer::empty(area);
+    let map = render(&s, area, &mut buf);
+    let field = map
+        .entries()
+        .iter()
+        .find(|(_, t)| matches!(t, HitTarget::PromptField { .. }))
+        .map(|(r, _)| *r)
+        .expect("field drawn");
+    let caret_x = field.x + 3;
+    let cell = buf.cell((caret_x, field.y)).expect("caret cell");
+    assert!(
+        cell.modifier.contains(Modifier::REVERSED),
+        "caret drawn at character 3"
+    );
+    let before = buf.cell((field.x + 2, field.y)).expect("cell before caret");
+    assert!(!before.modifier.contains(Modifier::REVERSED));
+}
+
+#[test]
+fn every_confirmation_and_text_button_shows_its_focus_marker() {
+    let mut s = sized_session();
+    s.dispatch(Command::PromptOpenText {
+        kind: TextKind::Url,
+        initial: String::new(),
+    });
+    for (focus, label) in [
+        (PromptButton::Ok, "[OK]"),
+        (PromptButton::Cancel, "[Cancel]"),
+    ] {
+        s.dispatch(Command::PromptFocus(focus));
+        let (buf, _) = frame(&s, 80, 24);
+        let row = button_line(&buf, &format!(">{label}")).expect("focused button marked");
+        assert!(row.contains(&format!(">{label}")));
+        assert_eq!(s.prompt().and_then(Prompt::focus), Some(focus));
+    }
+
+    s.dispatch(Command::PromptCancel);
+    s.dispatch(Command::FileNewWorkbook);
+    s.dispatch(Command::CellBeginEntry('1'));
+    s.dispatch(Command::CellCommitEdit(Then::Stay));
+    s.dispatch(Command::FileNewWorkbook);
+    for (focus, label) in [(PromptButton::Yes, "[Yes]"), (PromptButton::No, "[No]")] {
+        s.dispatch(Command::PromptFocus(focus));
+        let (buf, _) = frame(&s, 80, 24);
+        assert!(
+            button_line(&buf, &format!(">{label}")).is_some(),
+            "focused {label} marked"
+        );
+    }
+}

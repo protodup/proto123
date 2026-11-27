@@ -339,6 +339,8 @@ impl Session {
             Command::MenuClose => self.menu_close(),
             Command::PromptInput(c) => cells_changed = self.prompt_input(c),
             Command::PromptCaret(key) => self.prompt_caret(key),
+            Command::PromptCaretAt(index) => self.prompt_caret_at(index),
+            Command::PromptOpenText { kind, initial } => self.open_text_prompt(kind, initial),
             Command::PromptSubmit => cells_changed = self.prompt_submit(),
             Command::PromptCancel => self.prompt_cancel(),
             Command::PromptFocus(btn) => self.prompt_focus(btn),

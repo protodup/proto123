@@ -21,7 +21,7 @@ pub use entry::{EntryError, classify_entry};
 pub use menu::MenuState;
 pub use menu_catalog::{CATALOG, MenuKind, MenuNode};
 pub use point::{PointState, is_point_eligible};
-pub use prompt::{Prompt, RangePromptKind};
+pub use prompt::{ConfirmKind, Continuation, Prompt, RangePromptKind, TextKind};
 pub use session::{
     DETAIL_MAX_CHARS, EditState, Mode, Outcome, Redraw, Session, Status, StatusArgs, StatusKind,
     Viewport,

@@ -1,10 +1,11 @@
-//! Dialog prompts (`DIALOG` mode): Copy/Move range prompts and File New confirmation.
+//! Dialog prompts (`DIALOG` mode): confirmations, single-line text prompts, and the Copy/Move
+//! range prompts (Spec 002 data-model "Prompt").
 
 use crate::command::{CaretKey, PromptButton};
 use crate::session::{Mode, Session, Status, StatusArgs, StatusKind, Viewport};
 use crate::strings::StringKey;
 use proto123_calc::CalcBook;
-use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, RefAddr};
+use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, RefAddr, SheetId};
 use proto123_ops::Op;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,10 +14,45 @@ pub enum RangePromptKind {
     Move,
 }
 
+/// What a confirmed prompt does next (the spec's `Then`; renamed here so it does not share a
+/// name with the commit-and-move `command::Then`). Only `New` is built in this slice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Continuation {
+    New,
+    Open,
+    LoadUrl,
+}
+
+/// The question a confirmation asks (FR-015, FR-017, FR-061).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConfirmKind {
+    Discard(Continuation),
+    Overwrite { path: String },
+    Quit,
+}
+
+/// The field a text prompt edits. The action each kind triggers is built with its story.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextKind {
+    SavePath,
+    OpenPath,
+    Url,
+    SheetName(SheetId),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Prompt {
-    ConfirmNew {
+    /// A yes/no question. `focus` defaults to No, so Enter alone never confirms.
+    Confirm {
+        kind: ConfirmKind,
         focus: PromptButton,
+    },
+    /// A single-line field with `[OK]` and `[Cancel]`.
+    Text {
+        kind: TextKind,
+        text: String,
+        caret: usize,
+        focus: Option<PromptButton>,
     },
     RangeSource {
         kind: RangePromptKind,
@@ -42,7 +78,19 @@ pub enum Prompt {
 impl Prompt {
     pub fn label_key(&self) -> StringKey {
         match self {
-            Self::ConfirmNew { .. } => StringKey::PromptConfirmNew,
+            Self::Confirm { kind, .. } => match kind {
+                ConfirmKind::Discard(Continuation::New) => StringKey::PromptConfirmNew,
+                ConfirmKind::Discard(Continuation::Open) => StringKey::PromptDiscardOpen,
+                ConfirmKind::Discard(Continuation::LoadUrl) => StringKey::PromptDiscardLoadUrl,
+                ConfirmKind::Overwrite { .. } => StringKey::PromptOverwrite,
+                ConfirmKind::Quit => StringKey::PromptQuit,
+            },
+            Self::Text { kind, .. } => match kind {
+                TextKind::SavePath => StringKey::PromptTextSavePath,
+                TextKind::OpenPath => StringKey::PromptTextOpenPath,
+                TextKind::Url => StringKey::PromptTextUrl,
+                TextKind::SheetName(_) => StringKey::PromptTextSheetName,
+            },
             Self::RangeSource {
                 kind: RangePromptKind::Copy,
                 ..
@@ -62,52 +110,61 @@ impl Prompt {
         }
     }
 
+    /// The editable text, empty for confirmations.
     pub fn text(&self) -> &str {
         match self {
-            Self::ConfirmNew { .. } => "",
-            Self::RangeSource { text, .. } | Self::RangeDest { text, .. } => text,
+            Self::Confirm { .. } => "",
+            Self::Text { text, .. }
+            | Self::RangeSource { text, .. }
+            | Self::RangeDest { text, .. } => text,
         }
     }
 
     pub fn caret(&self) -> usize {
         match self {
-            Self::ConfirmNew { .. } => 0,
-            Self::RangeSource { caret, .. } | Self::RangeDest { caret, .. } => *caret,
+            Self::Confirm { .. } => 0,
+            Self::Text { caret, .. }
+            | Self::RangeSource { caret, .. }
+            | Self::RangeDest { caret, .. } => *caret,
         }
     }
 
     pub fn is_pristine(&self) -> bool {
         match self {
-            Self::ConfirmNew { .. } => false,
             Self::RangeSource { pristine, .. } | Self::RangeDest { pristine, .. } => *pristine,
+            _ => false,
         }
     }
 
     pub fn is_pointing(&self) -> bool {
-        match self {
-            Self::ConfirmNew { .. } => false,
-            Self::RangeSource { cursor, .. } | Self::RangeDest { cursor, .. } => cursor.is_some(),
-        }
+        self.pointing_cursor().is_some()
     }
 
     pub fn pointing_cursor(&self) -> Option<CellAddr> {
         match self {
-            Self::ConfirmNew { .. } => None,
             Self::RangeSource { cursor, .. } | Self::RangeDest { cursor, .. } => *cursor,
+            _ => None,
         }
     }
 
     pub fn pointing_anchor(&self) -> Option<CellAddr> {
         match self {
-            Self::ConfirmNew { .. } => None,
             Self::RangeSource { anchor, .. } | Self::RangeDest { anchor, .. } => *anchor,
+            _ => None,
         }
+    }
+
+    /// True for the Copy/Move range prompts, the only prompts that accept pointing.
+    pub fn accepts_pointing(&self) -> bool {
+        matches!(self, Self::RangeSource { .. } | Self::RangeDest { .. })
     }
 
     pub fn focus(&self) -> Option<PromptButton> {
         match self {
-            Self::ConfirmNew { focus } => Some(*focus),
-            Self::RangeSource { focus, .. } | Self::RangeDest { focus, .. } => *focus,
+            Self::Confirm { focus, .. } => Some(*focus),
+            Self::Text { focus, .. }
+            | Self::RangeSource { focus, .. }
+            | Self::RangeDest { focus, .. } => *focus,
         }
     }
 }
@@ -145,7 +202,8 @@ impl Session {
             self.reset_workbook();
             return false;
         }
-        self.set_prompt(Some(Prompt::ConfirmNew {
+        self.set_prompt(Some(Prompt::Confirm {
+            kind: ConfirmKind::Discard(Continuation::New),
             focus: PromptButton::No,
         }));
         self.set_mode(Mode::Dialog);
@@ -163,6 +221,18 @@ impl Session {
         self.set_prompt(None);
         self.set_menu(None);
         self.set_mode(Mode::Ready);
+    }
+
+    /// Opens a single-line text prompt with `initial` text and the caret at its end.
+    pub(crate) fn open_text_prompt(&mut self, kind: TextKind, initial: String) {
+        let caret = char_len(&initial);
+        self.set_prompt(Some(Prompt::Text {
+            kind,
+            text: initial,
+            caret,
+            focus: None,
+        }));
+        self.set_mode(Mode::Dialog);
     }
 
     pub(crate) fn open_copy_prompt(&mut self) {
@@ -188,6 +258,30 @@ impl Session {
         self.set_mode(Mode::Dialog);
     }
 
+    /// Reports an action that is declared but not built yet. The dialog closes; nothing changes.
+    fn action_not_available(&mut self) -> bool {
+        self.set_prompt(None);
+        self.set_mode(Mode::Ready);
+        self.set_status(Status {
+            key: StringKey::StatusNotAvailable,
+            args: StatusArgs::default(),
+            hint: None,
+            kind: StatusKind::Error,
+        });
+        false
+    }
+
+    /// Runs a confirmed question. Only discarding for a new workbook is built.
+    fn confirmed(&mut self, kind: ConfirmKind) -> bool {
+        match kind {
+            ConfirmKind::Discard(Continuation::New) => {
+                self.reset_workbook();
+                true
+            }
+            _ => self.action_not_available(),
+        }
+    }
+
     pub(crate) fn prompt_input(&mut self, c: char) -> bool {
         if self.mode() != Mode::Dialog {
             return false;
@@ -196,10 +290,10 @@ impl Session {
             return false;
         };
         match &mut prompt {
-            Prompt::ConfirmNew { .. } => match c {
+            Prompt::Confirm { kind, .. } => match c {
                 'y' | 'Y' => {
-                    self.reset_workbook();
-                    return true;
+                    let kind = kind.clone();
+                    return self.confirmed(kind);
                 }
                 'n' | 'N' => {
                     self.prompt_cancel();
@@ -207,6 +301,14 @@ impl Session {
                 }
                 _ => return false,
             },
+            Prompt::Text {
+                text, caret, focus, ..
+            } => {
+                *focus = None;
+                let at = byte_index(text, *caret);
+                text.insert(at, c);
+                *caret += 1;
+            }
             Prompt::RangeSource {
                 text,
                 caret,
@@ -251,13 +353,19 @@ impl Session {
             return;
         };
         match &mut prompt {
-            Prompt::ConfirmNew { focus } => {
+            Prompt::Confirm { focus, .. } => {
                 if matches!(key, CaretKey::Left | CaretKey::Right) {
                     *focus = match *focus {
                         PromptButton::Yes => PromptButton::No,
                         _ => PromptButton::Yes,
                     };
                 }
+            }
+            Prompt::Text {
+                text, caret, focus, ..
+            } => {
+                *focus = None;
+                edit_caret(text, caret, key);
             }
             Prompt::RangeSource {
                 text,
@@ -281,30 +389,29 @@ impl Session {
                 *anchor = None;
                 *cursor = None;
                 *focus = None;
-                let len = char_len(text);
-                match key {
-                    CaretKey::Left => *caret = caret.saturating_sub(1),
-                    CaretKey::Right => *caret = (*caret + 1).min(len),
-                    CaretKey::Home => *caret = 0,
-                    CaretKey::End => *caret = len,
-                    CaretKey::Backspace => {
-                        if *caret > 0 {
-                            let start = byte_index(text, *caret - 1);
-                            let end = byte_index(text, *caret);
-                            text.replace_range(start..end, "");
-                            *caret -= 1;
-                        }
-                    }
-                    CaretKey::Delete => {
-                        if *caret < len {
-                            let start = byte_index(text, *caret);
-                            let end = byte_index(text, *caret + 1);
-                            text.replace_range(start..end, "");
-                        }
-                    }
-                }
+                edit_caret(text, caret, key);
             }
         }
+        self.set_prompt(Some(prompt));
+    }
+
+    /// Moves the caret of a text prompt to character `index`, clamped to the text end (a click
+    /// in the field, FR-019). Other prompts ignore it.
+    pub(crate) fn prompt_caret_at(&mut self, index: usize) {
+        if self.mode() != Mode::Dialog {
+            return;
+        }
+        let Some(mut prompt) = self.prompt().cloned() else {
+            return;
+        };
+        let Prompt::Text {
+            text, caret, focus, ..
+        } = &mut prompt
+        else {
+            return;
+        };
+        *focus = None;
+        *caret = index.min(char_len(text));
         self.set_prompt(Some(prompt));
     }
 
@@ -315,7 +422,7 @@ impl Session {
         let Some(mut prompt) = self.prompt().cloned() else {
             return;
         };
-        if matches!(prompt, Prompt::ConfirmNew { .. }) {
+        if !prompt.accepts_pointing() {
             return;
         }
         let formatted = match new_anchor {
@@ -324,7 +431,6 @@ impl Session {
         };
         let len = char_len(&formatted);
         match &mut prompt {
-            Prompt::ConfirmNew { .. } => {}
             Prompt::RangeSource {
                 text,
                 caret,
@@ -350,6 +456,7 @@ impl Session {
                 *cursor = Some(new_cursor);
                 *focus = None;
             }
+            Prompt::Confirm { .. } | Prompt::Text { .. } => return,
         }
         self.set_prompt(Some(prompt));
         self.follow_addr(new_cursor);
@@ -363,9 +470,14 @@ impl Session {
             return;
         };
         match &mut prompt {
-            Prompt::ConfirmNew { focus } => {
+            Prompt::Confirm { focus, .. } => {
                 if matches!(button, PromptButton::Yes | PromptButton::No) {
                     *focus = button;
+                }
+            }
+            Prompt::Text { focus, .. } => {
+                if matches!(button, PromptButton::Ok | PromptButton::Cancel) {
+                    *focus = Some(button);
                 }
             }
             Prompt::RangeSource { focus, .. } | Prompt::RangeDest { focus, .. } => {
@@ -390,15 +502,15 @@ impl Session {
             return false;
         }
         match prompt {
-            Prompt::ConfirmNew { focus } => {
+            Prompt::Confirm { kind, focus } => {
                 if focus == PromptButton::Yes {
-                    self.reset_workbook();
-                    true
+                    self.confirmed(kind)
                 } else {
                     self.prompt_cancel();
                     false
                 }
             }
+            Prompt::Text { .. } => self.action_not_available(),
             Prompt::RangeSource { kind, text, .. } => {
                 let Some(src) = parse_range_or_cell(&text) else {
                     self.set_status(Status {
@@ -471,5 +583,31 @@ impl Session {
         }
         self.set_prompt(None);
         self.set_mode(Mode::Ready);
+    }
+}
+
+/// Moves the caret or deletes a character, for a text field.
+fn edit_caret(text: &mut String, caret: &mut usize, key: CaretKey) {
+    let len = char_len(text);
+    match key {
+        CaretKey::Left => *caret = caret.saturating_sub(1),
+        CaretKey::Right => *caret = (*caret + 1).min(len),
+        CaretKey::Home => *caret = 0,
+        CaretKey::End => *caret = len,
+        CaretKey::Backspace => {
+            if *caret > 0 {
+                let start = byte_index(text, *caret - 1);
+                let end = byte_index(text, *caret);
+                text.replace_range(start..end, "");
+                *caret -= 1;
+            }
+        }
+        CaretKey::Delete => {
+            if *caret < len {
+                let start = byte_index(text, *caret);
+                let end = byte_index(text, *caret + 1);
+                text.replace_range(start..end, "");
+            }
+        }
     }
 }

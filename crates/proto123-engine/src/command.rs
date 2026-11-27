@@ -40,6 +40,8 @@ pub enum CommandId {
     MenuClose,
     PromptInput,
     PromptCaret,
+    PromptCaretAt,
+    PromptOpenText,
     PromptSubmit,
     PromptCancel,
     PromptFocus,
@@ -221,6 +223,16 @@ pub const REGISTRY: &[CommandSpec] = &[
         undoable: false,
     },
     CommandSpec {
+        id: CommandId::PromptCaretAt,
+        name: "prompt.caretAt",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::PromptOpenText,
+        name: "prompt.openText",
+        undoable: false,
+    },
+    CommandSpec {
         id: CommandId::PromptSubmit,
         name: "prompt.submit",
         undoable: false,
@@ -339,6 +351,13 @@ pub enum Command {
     MenuClose,
     PromptInput(char),
     PromptCaret(CaretKey),
+    /// Moves a text prompt's caret to a character index, clamped to the text end (FR-019).
+    PromptCaretAt(usize),
+    /// Opens a single-line text prompt (see `TextKind`).
+    PromptOpenText {
+        kind: crate::prompt::TextKind,
+        initial: String,
+    },
     PromptSubmit,
     PromptCancel,
     PromptFocus(PromptButton),
@@ -382,6 +401,8 @@ impl Command {
             Self::MenuClose => CommandId::MenuClose,
             Self::PromptInput(_) => CommandId::PromptInput,
             Self::PromptCaret(_) => CommandId::PromptCaret,
+            Self::PromptCaretAt(_) => CommandId::PromptCaretAt,
+            Self::PromptOpenText { .. } => CommandId::PromptOpenText,
             Self::PromptSubmit => CommandId::PromptSubmit,
             Self::PromptCancel => CommandId::PromptCancel,
             Self::PromptFocus(_) => CommandId::PromptFocus,

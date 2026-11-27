@@ -300,7 +300,7 @@ fn render_context_area(session: &Session, area: Rect, buf: &mut Buffer, map: &mu
             buf.set_style(Rect::new(area.x, btn_y, area.width, 1), style(tokens.menu));
 
             match prompt {
-                Prompt::ConfirmNew { focus } => {
+                Prompt::Confirm { focus, .. } => {
                     draw_button(
                         buf,
                         area,
@@ -328,7 +328,7 @@ fn render_context_area(session: &Session, area: Rect, buf: &mut Buffer, map: &mu
                         tokens,
                     );
                 }
-                Prompt::RangeSource { .. } | Prompt::RangeDest { .. } => {
+                Prompt::Text { .. } | Prompt::RangeSource { .. } | Prompt::RangeDest { .. } => {
                     let field_x = area.x + 2 + label_w;
                     let field_w = area.right().saturating_sub(field_x + 1);
                     put(
