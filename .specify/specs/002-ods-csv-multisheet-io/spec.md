@@ -10,11 +10,11 @@
 
 ## Scope Summary
 
-Spec 001 delivered one in-memory worksheet that is lost on reload. This slice makes Proto123 a real document editor. A person can open an `.ods`, `.xlsx`, or `.csv` file from their device or from a URL, work across several worksheets, save the workbook as a standards-compliant `.ods` file, and export the active sheet as `.csv` or `.tsv`. A site owner can host Proto123 next to their own spreadsheets, open one of them through a link, and optionally receive the edited `.ods` back on their server. Every file Proto123 writes opens in other ODF-compliant office suites with the same sheets, values, and formulas. Every file it reads, however damaged or hostile, is either loaded or rejected with a clear message. It never crashes the session or replaces the current work.
+Spec 001 delivered one in-memory worksheet that is lost on reload. This slice makes Proto123 a real document editor. A person can open an `.ods`, `.xlsx`, or `.csv` file from their device or from a URL, work across several worksheets, and save the workbook as a standards-compliant `.ods` file. A site owner can host Proto123 next to their own spreadsheets, open one of them through a link, and optionally receive the edited `.ods` back on their server. Every file Proto123 writes opens in other ODF-compliant office suites with the same sheets, values, and formulas. Every file it reads, however damaged or hostile, is either loaded or rejected with a clear message. It never crashes the session or replaces the current work.
 
 **In scope**: everything in the Requirements below, on both targets (web and native terminal), with only the platform differences listed in FR-051.
 
-**Out of scope (deferred)**: the expanded OpenFormula function catalog (`VLOOKUP`, `IF`, date and string functions); number format masks (user-chosen fixed, currency, percent, and date formats); typed entry of dates, percentages, and currencies from the keyboard; column-width dragging; the headless command-line tool; deleting, moving, copying, hiding, or protecting sheets; pointing at a cell on another sheet while in `POINT` mode (cross-sheet references are typed); Copy and Move across sheets; clipboard commands; preserving styles, merged cells, comments, charts, images, and other content this slice does not model (it is reported on open, FR-022); encrypted (password-protected) files; flat single-file ODF XML; autosave and a recent-files list; and dragging a file onto the window. Writing `.xlsx` is never in scope: `.xlsx` is import-only (constitution Principle IV). Legacy binary, binary-workbook, macro-enabled, and strict-conformance spreadsheet packages are rejected on open (FR-058).
+**Out of scope (deferred)**: the expanded OpenFormula function catalog (`VLOOKUP`, `IF`, date and string functions); number format masks (user-chosen fixed, currency, percent, and date formats); typed entry of dates, percentages, and currencies from the keyboard; column-width dragging; the headless command-line tool; deleting, moving, copying, hiding, or protecting sheets; pointing at a cell on another sheet while in `POINT` mode (cross-sheet references are typed); Copy and Move across sheets; clipboard commands; preserving styles, merged cells, comments, charts, images, and other content this slice does not model (it is reported on open, FR-022); encrypted (password-protected) files; flat single-file ODF XML; autosave and a recent-files list; dragging a file onto the window; and exporting `.csv` or `.tsv` files (constitution Principle IV: every file Proto123 writes is `.ods`). Writing `.xlsx` is never in scope: `.xlsx` is import-only (constitution Principle IV). Legacy binary, binary-workbook, macro-enabled, and strict-conformance spreadsheet packages are rejected on open (FR-058).
 
 ## Clarifications
 
@@ -27,6 +27,7 @@ Spec 001 delivered one in-memory worksheet that is lost on reload. This slice ma
 - Q: How are the absolute sheet marker (`[$Sheet2.A1]`) and ranges across several sheets (`[Sheet1.A1:Sheet3.B5]`) handled? → A: Both are fully supported. The absolute marker is kept and shown as `$Sheet2!A1`. Ranges across sheets are parsed, evaluated, and shown as `Sheet1:Sheet3!A1:B5` (FR-003, FR-062).
 - Q: What is the longest text a cell or formula result can hold, and what happens past it? → A: 32,767 characters. A longer formula result is `#VALUE!`, a longer imported cell rejects the file with the limit named, and longer typed entry is refused with a diagnostic (FR-030, FR-053, FR-063).
 - Q: On the web, does a Save that downloads the `.ods` clear the unsaved-changes state? → A: Yes. Starting the download counts as a successful save and clears it. Autosave stays out of scope (FR-015).
+- Q: CSV/TSV export conflicts with constitution Principle IV ("output is always ODS") and `AGENTS.md` rule 16 (`.csv` is import-only). Amend the constitution or drop export? → A: Drop export. CSV/TSV is import-only in this slice: `File → Export`, FR-018, and FR-033 are withdrawn, User Story 5 covers import only, and SC-011 measures import classification (found during `/speckit-plan`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -110,22 +111,21 @@ A site owner puts Proto123 on their static website and links readers to `…/?fi
 
 ---
 
-### User Story 5 - Exchange data as CSV or TSV (Priority: P2)
+### User Story 5 - Import data from CSV or TSV (Priority: P2)
 
-A person exports the active sheet as CSV (or TSV) to hand it to another tool, and imports a CSV export from another system.
+A person opens a CSV or TSV export from another system and gets typed cells they can calculate with, then saves the result as `.ods`.
 
-**Why this priority**: CSV is the most common way to exchange tabular data. It is less important than `.ods`, which is the native format.
+**Why this priority**: CSV is the most common way tabular data arrives from other tools. It is less important than `.ods`, which is the native format. Proto123 reads CSV and TSV but never writes them (constitution Principle IV).
 
-**Independent Test**: Fill a sheet with numbers, text containing commas, quotes, and line breaks, Booleans, percentages, dates, and formulas. Export it as CSV, open the CSV, and confirm every value comes back with the same type and content (formulas come back as their values). Repeat with a `.tsv` name.
+**Independent Test**: Open the CSV and TSV fixtures in `corpus/valid/`, which cover every FR-031 rule. Compare every cell's type and value with the fixture's expected results. Save as `.ods` and confirm the round-trip rules of User Story 1 hold for the result.
 
 **Acceptance Scenarios**:
 
-1. **Given** an active sheet, **When** the user runs `File → Export` and accepts the proposed name `<workbook>-<sheet>.csv`, **Then** a CSV of the active sheet is written (native) or downloaded (web), covering the rectangle from `A1` to the last populated row and column.
-2. **Given** an export name that ends in `.tsv` or `.tab`, **When** the user exports, **Then** fields are separated by tabs instead of commas.
-3. **Given** text containing the delimiter, a double quote, or a line break, **When** it is exported, **Then** it is quoted, with embedded quotes doubled, and the file reads back to the same text.
-4. **Given** a formula cell, **When** it is exported, **Then** its computed value is written, not the formula, because CSV cannot hold formulas.
-5. **Given** a text cell that would read back as another type or could run as a formula in another tool (it starts with `=`, `+`, `-`, `@`, or `'`, or it looks like a number, percentage, date, or Boolean), **When** it is exported, **Then** it is written with a leading `'`, so it reads back as the same text and is not run as a formula elsewhere.
-6. **Given** a multi-sheet workbook, **When** the user exports, **Then** only the active sheet is exported, and the status bar says which sheet was written.
+1. **Given** a CSV file with numbers, percentages, ISO dates and date-times, times, `TRUE`/`FALSE` in any case, `=` formulas, and other text, **When** it is opened, **Then** each field becomes the type FR-031 gives it, and formulas recalculate.
+2. **Given** a source named `.tsv` or `.tab`, **When** it is opened, **Then** fields are split on tabs instead of commas.
+3. **Given** quoted fields that contain the delimiter, doubled quotes, or line breaks, **When** the file is opened, **Then** each becomes one cell with the unquoted text, and quoting does not change how the field is classified.
+4. **Given** fields with leading zeros (`007`), a leading `'`, or an `=` formula that does not parse, **When** the file is opened, **Then** they load as text (without the `'`), and the load warning counts the formulas that did not parse.
+5. **Given** an opened CSV, **When** the user saves, **Then** the proposed name is the source's base name with `.ods`, and an `.ods` package is written. No CSV file is ever written.
 
 ---
 
@@ -234,14 +234,14 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 
 **File commands and menus**
 
-- **FR-014**: The `File` menu MUST be: `New` (`N`), `Open` (`O`), `Load URL` (`L`), `Save` (`S`), `Export` (`E`), `Push Server` (`P`). `Ctrl+O` MUST run Open and `Ctrl+S` MUST run Save. Each entry MUST run a registered command.
-- **FR-015**: Open, Load URL, and New MUST ask for confirmation when the workbook has unsaved changes, with cancel as the default. "Unsaved changes" means any mutating command since the workbook was created, opened, or last saved as `.ods` locally or pushed successfully. On the web, a Save counts as successful once the core has handed the bytes to the host and the download has started. The page cannot confirm that the user kept the file. Spec 001 FR-022's condition ("the workbook has content") is replaced by this one. Exporting CSV does not clear unsaved changes, because a CSV does not hold the whole workbook.
-- **FR-016**: The `Worksheet` menu MUST be added: `Add` (`A`), `Rename` (`R`), `Next` (`N`), `Previous` (`P`). With FR-014, the Spec 001 menu tree in FR-026 becomes: `File → New, Open, Load URL, Save, Export, Push Server`; `Edit → Undo, Redo`; `Range → Erase, Copy, Move`; `Worksheet → Add, Rename, Next, Previous`; `View → Theme`. `docs/interaction-spec.md` §1, §3, §4.3, and §5, `docs/feature-names.md` §4, and `docs/parity-checklist.md` MUST be updated to match in the same change.
+- **FR-014**: The `File` menu MUST be: `New` (`N`), `Open` (`O`), `Load URL` (`L`), `Save` (`S`), `Push Server` (`P`). `Ctrl+O` MUST run Open and `Ctrl+S` MUST run Save. Each entry MUST run a registered command.
+- **FR-015**: Open, Load URL, and New MUST ask for confirmation when the workbook has unsaved changes, with cancel as the default. "Unsaved changes" means any mutating command since the workbook was created, opened, or last saved as `.ods` locally or pushed successfully. On the web, a Save counts as successful once the core has handed the bytes to the host and the download has started. The page cannot confirm that the user kept the file. Spec 001 FR-022's condition ("the workbook has content") is replaced by this one.
+- **FR-016**: The `Worksheet` menu MUST be added: `Add` (`A`), `Rename` (`R`), `Next` (`N`), `Previous` (`P`). With FR-014, the Spec 001 menu tree in FR-026 becomes: `File → New, Open, Load URL, Save, Push Server`; `Edit → Undo, Redo`; `Range → Erase, Copy, Move`; `Worksheet → Add, Rename, Next, Previous`; `View → Theme`. `docs/interaction-spec.md` §1, §3, §4.3, and §5, `docs/feature-names.md` §4, and `docs/parity-checklist.md` MUST be updated to match in the same change.
 - **FR-017**: Save MUST open a prompt prefilled with the proposed file name: the current document's name with `.ods`, or `workbook.ods` for a new workbook. `.ods` MUST be appended when missing. On the native target, a relative name resolves against the working directory, and an existing file other than the document's own source MUST need overwrite confirmation (cancel is the default).
-- **FR-018**: Export MUST open a prompt prefilled with `<document name>-<sheet name>.csv`. A name ending in `.tsv` or `.tab` MUST produce tab-separated output. Any other name produces comma-separated output, with `.csv` appended when the name has no extension.
+- **FR-018**: *(Withdrawn during planning: CSV/TSV export is out of scope, constitution Principle IV. See Clarifications.)*
 - **FR-019**: Every prompt in this slice (file name, path, URL, sheet name, confirmations) MUST use the `DIALOG` mode and be fully operable by keyboard (typing, caret keys, `Enter`, `Esc`) and mouse (click on the field to place the caret, hover and click on every button).
 - **FR-020**: After a successful open, the first sheet MUST be active at `A1`, the undo and redo history MUST be empty, the workbook MUST count as having no unsaved changes, and the status bar MUST name the document.
-- **FR-021**: A failed open, load, save, export, or push MUST leave the workbook, its undo history, and its unsaved state unchanged, and MUST show a specific reason (Spec 001 FR-043). Native saves MUST NOT leave a partly written file in place of an existing one.
+- **FR-021**: A failed open, load, save, or push MUST leave the workbook, its undo history, and its unsaved state unchanged, and MUST show a specific reason (Spec 001 FR-043). Native saves MUST NOT leave a partly written file in place of an existing one.
 - **FR-022**: When an opened file has content this slice does not model, the load MUST succeed for the supported content and MUST show one warning naming the kinds of content left out (for example "styles, comments") and saying that saving will not include them. The same warning MUST count formulas kept as protected text (FR-054) and `.xlsx` formulas replaced by their values (FR-056).
 
 **`.ods` reading and writing**
@@ -259,11 +259,11 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 - **FR-030**: Reading MUST enforce these default limits and reject the file with a typed error naming the limit when one is exceeded: input file size 64 MiB; total decompressed size of the package parts read 256 MiB, counted while decompressing; XML nesting depth 128; 256 sheets; 1,000,000 populated cells per workbook; 32,767 characters per text value (FR-063); and the Spec 001 grid bounds for any non-empty cell. Empty repeats past the grid edge MUST be ignored without allocation. External entities and document type definitions MUST NOT be expanded. No input MAY cause an abort, unbounded recursion, or a hang.
 - **FR-063**: A text value (typed label, imported text cell, text formula result, or protected formula text) MUST be at most 32,767 characters, counted as Unicode code points. A formula whose text result would be longer MUST produce `#VALUE!`, and the check MUST happen before the long text is built. A file with a longer text cell MUST be rejected under FR-030. Committing a typed entry longer than the limit MUST be refused, with the editor kept open and a diagnostic naming the limit.
 
-**CSV and TSV**
+**CSV and TSV (import only)**
 
 - **FR-031**: CSV/TSV import MUST follow RFC 4180 (quoted fields, doubled quotes, delimiters and line breaks inside quotes, LF or CRLF line ends), MUST accept UTF-8 with or without a byte-order mark, and MUST classify each field in this order: empty → empty cell; starts with `=` → formula (if it does not parse, it is kept as text and counted in one load warning); starts with `'` → text without the `'`; a plain number (Spec 001 FR-004) that does not have leading zeros (`007`, which stays text) → number; a plain number followed by `%` → percentage; an ISO 8601 date or date-time → date; a time `HH:MM` or `HH:MM:SS` → time; `TRUE` or `FALSE`, ignoring case → Boolean; anything else → text. Quoting a field does not change its classification.
 - **FR-032**: The delimiter MUST be the tab for `.tsv` and `.tab` sources and the comma otherwise. The format MUST be detected from the content first: a ZIP package with the ODF spreadsheet media-type entry is `.ods`; a ZIP package whose main part is a spreadsheet workbook (FR-055) is `.xlsx`; any other ZIP package is rejected; anything else is read as CSV or TSV by extension. A mismatch between extension and content follows the content.
-- **FR-033**: CSV/TSV export MUST write the active sheet's rectangle from `A1` to its last populated row and column, encoded as UTF-8 without a byte-order mark, with CRLF line ends. Fields that contain the delimiter, a quote, or a line break MUST be quoted. Numbers MUST be written in a form that reads back to the same value, percentages as `<value×100>%`, dates in ISO 8601, times as `HH:MM:SS`, Booleans as `TRUE`/`FALSE`, error values as their token, and formula cells as their computed value. Text that would be classified as anything other than text by FR-031, or that starts with `=`, `+`, `-`, `@`, or `'`, MUST be written with a leading `'`.
+- **FR-033**: *(Withdrawn during planning: CSV/TSV export is out of scope, constitution Principle IV. See Clarifications.)*
 
 **Display of the new value types**
 
@@ -287,7 +287,7 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 
 - **FR-043**: The `.ods`, `.xlsx`, and CSV codecs MUST work on bytes in memory only, with no filesystem, network, clock, or platform calls, and MUST build for both the WebAssembly and native targets. File and network access live only in the two app adapters.
 - **FR-044**: All new user-facing text (menu labels and descriptions, prompts, diagnostics, warnings) MUST come from the central string catalog (Spec 001 FR-027) and follow `docs/feature-names.md`.
-- **FR-045**: The live region (web) and the on-screen status (native) MUST announce: sheet switches (name and position, for example "Costs, sheet 2 of 3"), sheet add and rename, load start, success, and failure, and save, export, and push outcomes.
+- **FR-045**: The live region (web) and the on-screen status (native) MUST announce: sheet switches (name and position, for example "Costs, sheet 2 of 3"), sheet add and rename, load start, success, and failure, and save and push outcomes.
 
 **Conformance verification**
 
@@ -299,7 +299,7 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 **Targets**
 
 - **FR-050**: Both targets MUST pass the same automated scenario suite for User Stories 1–3, 5, and 8, run against the shared core with each target's input translation and an in-memory stand-in for the file, network, and picker adapters.
-- **FR-051**: The allowed platform differences in this slice are: Open uses the browser's file picker on the web and a typed path on native; Save and Export download on the web and write a file on native (so overwrite confirmation is native-only); remote loading uses the browser's fetch (with its cross-origin rules, FR-036) on the web and the app's own HTTP client on native; the Push Server destination is a host-page callback on the web and a startup option on native; and startup loading comes from the page URL or host configuration on the web and from the command-line argument on native; and leaving with unsaved changes uses the app's own confirmation on native and the browser's leave-page prompt on the web (FR-061). Spec 001 FR-050 still applies.
+- **FR-051**: The allowed platform differences in this slice are: Open uses the browser's file picker on the web and a typed path on native; Save downloads on the web and writes a file on native (so overwrite confirmation is native-only); remote loading uses the browser's fetch (with its cross-origin rules, FR-036) on the web and the app's own HTTP client on native; the Push Server destination is a host-page callback on the web and a startup option on native; and startup loading comes from the page URL or host configuration on the web and from the command-line argument on native; and leaving with unsaved changes uses the app's own confirmation on native and the browser's leave-page prompt on the web (FR-061). Spec 001 FR-050 still applies.
 
 **Formula language additions** (extend Spec 001 FR-007 to FR-012)
 
@@ -339,7 +339,7 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 2. **Keyboard and mouse for every interaction (III)**: Tabs by click, double-click, `[+]`, and hover (FR-007); keys and `/` menu paths for every sheet and file command (FR-009, FR-014, FR-016); prompts by both (FR-019). ✅
 3. **Logic stays in the shared core (II)**: The codecs work on bytes only (FR-043); detection, naming, and messages are in the core; the web host and native adapter only move bytes (FR-041). ✅
 4. **Both targets (II)**: All stories run on both targets, with the differences listed in FR-051 and a shared scenario suite (FR-050). ✅
-5. **ODF compliance (IV)**: Package layout, types, multiple sheets, and OpenFormula (FR-023 to FR-029), verified automatically (FR-046 to FR-048). Content this slice does not model is reported, not dropped silently (FR-022). `.xlsx` is read only and always saved as `.ods` (FR-058, FR-059). ✅
+5. **ODF compliance (IV)**: Package layout, types, multiple sheets, and OpenFormula (FR-023 to FR-029), verified automatically (FR-046 to FR-048). Content this slice does not model is reported, not dropped silently (FR-022). `.xlsx` and CSV/TSV are read only, and every file written is `.ods` (FR-058, FR-059; CSV export withdrawn, see Clarifications). ✅
 6. **16 ms budget and WebAssembly size (I)**: Editing and sheet switching keep the Spec 001 budget (SC-008). Loads and pushes show progress and keep the session responsive (FR-039). The size change is reported (User Story 7, SC-010). ✅
 7. **Minimal-terminal profile (V)**: The tab bar uses theme glyphs and non-color cues (FR-006), and every modified key has a menu path (Edge Cases). Native file open, save, HTTP load, and push need no graphical session. ✅
 
@@ -357,7 +357,7 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 - **SC-008**: With 3 sheets of 10,000 populated cells each, switching sheets and editing a cell that other sheets depend on each produce their updated frame within 16 ms.
 - **SC-009**: In 100% of the tested failure paths (missing file, network error, cross-origin refusal, corrupt file, failed save, failed push), the workbook, undo history, and unsaved state are unchanged afterwards.
 - **SC-010**: The compressed WebAssembly size before and after this slice is reported, and the plan justifies the increase.
-- **SC-011**: CSV export followed by import reproduces 100% of the number, percentage, date, time, Boolean, and text values of the exported sheet (formula cells come back as their values).
+- **SC-011**: 100% of the fields in the CSV and TSV fixtures in `corpus/valid/` load with the type and value FR-031 gives them, and the resulting workbook passes the User Story 1 round-trip rules after saving as `.ods`.
 - **SC-012**: 100% of the shared scenarios for User Stories 1–3, 5, and 8 end in the same workbook and session state on both targets.
 - **SC-013**: 100% of the `.xlsx` fixtures in `corpus/valid/` open with the expected sheets, types, values, and canonical formulas. Every translated formula recalculates to its stored result in the source.
 - **SC-014**: 100% of the formula examples for FR-052, FR-053, FR-062 (ranges across sheets and absolute sheet markers), and FR-063 (text length limit) in the conformance fixtures produce the exact expected value or error, and keep the same canonical text after an `.ods` round-trip.
@@ -373,7 +373,6 @@ A person receives an `.xlsx` workbook made by another spreadsheet tool. They ope
 - **Date display**: `DD-MMM-YY` fits the default 9-character column. Wider or localized formats come with number format masks.
 - **Column widths** from files are kept for round-trip fidelity only. Showing them on screen needs per-column widths in the layout, which comes with column-width dragging in Spec 003.
 - **CSV encoding**: Only UTF-8 is accepted. Other encodings are rejected with a message instead of being guessed, which could corrupt text silently.
-- **CSV export protection**: Prefixing risky text with `'` both preserves the text when Proto123 reads it back (the `'` label prefix, Spec 001 FR-005) and stops other tools from running it as a formula.
 - **Native HTTP client and TLS**: The native app needs an HTTP(S) client. The plan chooses one that meets the dependency and license rules in `AGENTS.md` (rules 10 and 27). It is scoped to `proto123-term` and stays out of the shared core and the WebAssembly build.
 - **Native push authentication**: An optional bearer token from an environment variable covers simple authenticated endpoints without putting secrets in command lines or files. Richer authentication is deferred.
 - **`.xlsx` source of truth**: The reader is written from the public ECMA-376 / ISO/IEC 29500 specification. Its fixtures are hand-authored from that specification (or produced by our own tooling) and recorded in `ATTRIBUTION.md`, following the clean-room rules in `AGENTS.md` (rules 24 and 25).
