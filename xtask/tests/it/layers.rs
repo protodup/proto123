@@ -38,8 +38,14 @@ fn clean_registry() -> Vec<Pkg> {
             "proto123-model",
             &["proto123-coord", "proto123-value", "proto123-formula"],
         ),
-        pkg("proto123-package", &["proto123-model", "proto123-value", "proto123-coord"]),
-        pkg("proto123-ods", &["proto123-package", "proto123-model", "proto123-formula"]),
+        pkg(
+            "proto123-package",
+            &["proto123-model", "proto123-value", "proto123-coord"],
+        ),
+        pkg(
+            "proto123-ods",
+            &["proto123-package", "proto123-model", "proto123-formula"],
+        ),
         pkg("proto123-engine", &["proto123-model", "proto123-theme"]),
         pkg("proto123-tui", &["proto123-engine", "ratatui"]),
         pkg("proto123-testkit", &["proto123-tui"]),
