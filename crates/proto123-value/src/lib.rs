@@ -1,8 +1,10 @@
 //! L0 value types: numbers, text, booleans, error tokens, and FR-006 display formatting.
 
 mod display;
+mod parse;
 
 pub use display::{format_full, format_general};
+pub use parse::parse_plain_number;
 
 use std::fmt;
 

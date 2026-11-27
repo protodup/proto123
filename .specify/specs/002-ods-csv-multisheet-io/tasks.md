@@ -53,7 +53,7 @@ AGENTS rule 8: T007 (rename) and T008 (move) are each their own move-only commit
 
 - [X] T006 Run the full Spec 001 test suite (`cargo test --workspace`) and record that it passes before the moves, so T007 and T008 can be checked as pure moves
 - [X] T007 Rename `CalcSheet` → `CalcBook` and `SheetSource` → `BookSource` in `crates/proto123-calc/src/lib.rs` and every user (`crates/proto123-engine/src/`, `crates/proto123-testkit/src/`, all `tests/it/` modules); no behavior change; `cargo test --workspace` passes; own commit (research R12)
-- [ ] T008 Move `is_plain_number` and the plain-number `f64` parse out of `crates/proto123-engine/src/entry.rs` into `crates/proto123-value/src/parse.rs` as `pub fn parse_plain_number(&str) -> Option<f64>` (Spec 001 FR-004 rule unchanged), re-export it from `crates/proto123-value/src/lib.rs`, and call it from `entry.rs`; `cargo test --workspace` passes; own commit (`data-model.md` "Parsing helpers moved here")
+- [X] T008 Move `is_plain_number` and the plain-number `f64` parse out of `crates/proto123-engine/src/entry.rs` into `crates/proto123-value/src/parse.rs` as `pub fn parse_plain_number(&str) -> Option<f64>` (Spec 001 FR-004 rule unchanged), re-export it from `crates/proto123-value/src/lib.rs`, and call it from `entry.rs`; `cargo test --workspace` passes; own commit (`data-model.md` "Parsing helpers moved here")
 
 ### Values (L0)
 
