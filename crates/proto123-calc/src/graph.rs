@@ -139,6 +139,13 @@ impl DependencyGraph {
         sorted(out)
     }
 
+    /// Every formula cell that mentions any sheet name, resolved or not. These are the only
+    /// formulas a change to the sheet set can re-resolve.
+    pub fn formulas_naming_sheets(&self) -> Vec<CellKey> {
+        let all: HashSet<CellKey> = self.name_dependents.values().flatten().copied().collect();
+        sorted(all)
+    }
+
     /// Formula cells that mention the sheet name `name` (ignoring case), resolved or not.
     pub fn dependents_of_name(&self, name: &str) -> Vec<CellKey> {
         self.name_dependents

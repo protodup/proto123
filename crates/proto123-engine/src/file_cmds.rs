@@ -54,7 +54,8 @@ impl Session {
         match kind {
             TextKind::SavePath => self.submit_save(text),
             TextKind::OpenPath => self.submit_open(text),
-            TextKind::Url | TextKind::SheetName(_) => self.action_not_available(),
+            TextKind::SheetName(id) => self.submit_sheet_name(id, text),
+            TextKind::Url => self.action_not_available(),
         }
     }
 
@@ -138,7 +139,11 @@ impl Session {
         self.doc.name = name.clone();
         self.doc.format = SourceFormat::Ods;
         self.set_unsaved(unsaved);
-        self.set_status(named_status(StringKey::StatusSaved, &name, StatusKind::Info));
+        self.set_status(named_status(
+            StringKey::StatusSaved,
+            &name,
+            StatusKind::Info,
+        ));
     }
 
     /// Whether a mutating command must wait for a pending read or fetch (FR-039). Writes do not
@@ -257,7 +262,11 @@ impl Session {
                 revision: 0,
             },
         );
-        self.set_status(named_status(StringKey::StatusLoaded, &name, StatusKind::Info));
+        self.set_status(named_status(
+            StringKey::StatusLoaded,
+            &name,
+            StatusKind::Info,
+        ));
     }
 
     /// Shows the empty-name diagnostic and keeps the prompt open (FR-017).

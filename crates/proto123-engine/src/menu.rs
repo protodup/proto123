@@ -312,6 +312,19 @@ impl Session {
                 self.cycle_theme();
                 false
             }
+            CommandId::SheetAdd => self.sheet_add(),
+            CommandId::SheetRename => {
+                self.sheet_rename();
+                false
+            }
+            CommandId::SheetNext => {
+                self.sheet_step(1);
+                false
+            }
+            CommandId::SheetPrevious => {
+                self.sheet_step(-1);
+                false
+            }
             _ => false,
         }
     }

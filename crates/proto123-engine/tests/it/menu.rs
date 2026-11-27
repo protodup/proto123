@@ -51,6 +51,15 @@ fn shipped_catalog_passes_and_matches_contract_tree() {
                     ("Move", CommandId::RangeMove),
                 ],
             ),
+            (
+                "Worksheet",
+                vec![
+                    ("Add", CommandId::SheetAdd),
+                    ("Rename", CommandId::SheetRename),
+                    ("Next", CommandId::SheetNext),
+                    ("Previous", CommandId::SheetPrevious),
+                ],
+            ),
             ("View", vec![("Theme", CommandId::ViewCycleTheme)]),
         ]
     );

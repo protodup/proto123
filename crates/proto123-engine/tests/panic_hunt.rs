@@ -8,7 +8,7 @@ mod hunt {
     use proto123_coord::{CellAddr, MAX_COL, MAX_ROW, SheetId};
     use proto123_engine::{
         CaretKey, Command, CommandId, HomeKind, HostKind, IoError, PromptButton, REGISTRY, Session,
-        TextKind, Then,
+        SheetHit, TextKind, Then,
     };
     use proto123_theme::{GlyphSet, GridMetrics, ThemeId, high_contrast};
     use proto123_tui::{Button, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render};
@@ -354,6 +354,15 @@ mod hunt {
                 kind: TextKind::SheetName(SheetId(u32::MAX)),
                 initial: "x".repeat(300),
             },
+            Command::SheetSelect(usize::MAX),
+            Command::SheetNext,
+            Command::SheetPrevious,
+            Command::SheetRename,
+            Command::SheetHover(Some(SheetHit::Tab(usize::MAX))),
+            Command::SheetHover(None),
+            Command::SheetAdd,
+            Command::FileSave,
+            Command::FileOpen,
         ];
         let mut seen: HashSet<CommandId> = HashSet::new();
         for command in commands {

@@ -403,3 +403,36 @@ fn the_reply_announcement_carries_the_saved_downloaded_and_loaded_messages() {
     let loaded = loader.status().expect("loaded status").message();
     assert!(out.announce.is_some_and(|a| a.contains(&loaded)));
 }
+
+#[test]
+fn a_reversed_across_sheet_span_loads_in_tab_order() {
+    use proto123_engine::files::decode;
+    use proto123_formula::{Flavour, Formula};
+    use proto123_model::Worksheet;
+
+    let mut wb = Workbook::new();
+    let jan = wb.sheets()[0].id;
+    wb.set_name(jan, "Jan").unwrap();
+    let mar = wb.alloc_id();
+    wb.insert_sheet(1, Worksheet::new(mar, "Mar")).unwrap();
+    let formula = Formula::parse("SUM(Mar:Jan!B2)", Flavour::Canonical).unwrap();
+    wb.sheet_mut(jan)
+        .unwrap()
+        .cells
+        .set_content(addr("A1"), Some(CellContent::Formula(formula)));
+    let bytes = encode(&wb, proto123_engine::UtcMillis(0));
+
+    let (loaded, _, _) = decode("span.ods", &bytes).unwrap();
+    let CellContent::Formula(f) = loaded
+        .sheet(jan)
+        .unwrap()
+        .cells
+        .cell(addr("A1"))
+        .unwrap()
+        .content
+        .clone()
+    else {
+        panic!("A1 is a formula after the load");
+    };
+    assert_eq!(f.canonical, "=SUM(Jan:Mar!B2)");
+}

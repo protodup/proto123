@@ -80,3 +80,16 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `prompt.focus` | Focus a dialog button | `Tab` / `Left` / `Right` | Hover button | `N/A` | `N/A` | `[x]` |
 | `session.resize` | Update viewport grid size / report metrics mismatch | Terminal / browser resize | `N/A` | `N/A` | `N/A` | `[x]` |
 | `session.setTheme` | Apply startup `--theme` / `--glyphs` override | CLI flags (`proto123-term`) | `N/A` | `N/A` | `N/A` | `[x]` |
+
+---
+
+## 5. Worksheets (`sheet.*`)
+
+| CommandId | Description | Keyboard | Mouse | `/` Menu | Headless CLI | Status |
+|---|---|---|---|---|---|---|
+| `sheet.add` | Append the smallest unused `SheetN` and activate it (refused at 256) | `N/A` | Click `[+]` | `/Worksheet/Add` | Spec 002 | `[x]` |
+| `sheet.next` | Switch to the next sheet (stops at the last) | `Ctrl+PgDn` | Click tab | `/Worksheet/Next` | Spec 002 | `[x]` |
+| `sheet.previous` | Switch to the previous sheet (stops at the first) | `Ctrl+PgUp` | Click tab | `/Worksheet/Previous` | Spec 002 | `[x]` |
+| `sheet.select` | Activate the sheet at a tab index | `N/A` | Click tab / click scroll marker (nearest hidden sheet) | `N/A` | Spec 002 | `[x]` |
+| `sheet.rename` | Rename the active sheet through a prefilled prompt (formulas follow) | `N/A` | Double-click tab | `/Worksheet/Rename` | Spec 002 | `[x]` |
+| `sheet.hover` | Highlight the tab or `[+]` under the pointer | `N/A` | Pointer move over the tab bar | `N/A` | `N/A` | `[x]` |

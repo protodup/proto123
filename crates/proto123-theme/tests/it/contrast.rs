@@ -12,6 +12,8 @@ fn check_theme_contrast(theme: &Theme) {
         ("menu", t.menu),
         ("control_line", t.control_line),
         ("status", t.status),
+        ("tab_active", t.tab_active),
+        ("tab_hover", t.tab_hover),
         ("badge", t.badge),
         ("error", t.error),
     ];
@@ -67,6 +69,8 @@ fn console16_uses_only_ansi16_without_bold_against_vga_palette() {
         t.menu_highlight,
         t.control_line,
         t.status,
+        t.tab_active,
+        t.tab_hover,
         t.badge,
         t.error,
         t.border,
@@ -92,6 +96,8 @@ fn mono_uses_only_black_and_white_with_ascii_glyphs() {
         t.menu_highlight,
         t.control_line,
         t.status,
+        t.tab_active,
+        t.tab_hover,
         t.badge,
         t.error,
         t.border,
@@ -107,4 +113,14 @@ fn high_contrast_has_expected_id_and_cycle() {
     assert_eq!(ThemeId::HighContrast.next(), ThemeId::Console16);
     assert_eq!(ThemeId::Console16.next(), ThemeId::Mono);
     assert_eq!(ThemeId::Mono.next(), ThemeId::HighContrast);
+}
+
+#[test]
+fn tab_glyphs_are_ascii_in_the_ascii_set_and_box_ellipsis_otherwise() {
+    assert_eq!(GlyphSet::Ascii.ellipsis(), '~');
+    assert_eq!(GlyphSet::Box.ellipsis(), '…');
+    for glyphs in [GlyphSet::Box, GlyphSet::Ascii] {
+        assert_eq!(glyphs.tab_marker_left(), '<');
+        assert_eq!(glyphs.tab_marker_right(), '>');
+    }
 }

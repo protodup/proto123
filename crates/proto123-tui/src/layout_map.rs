@@ -18,12 +18,25 @@ pub enum HitTarget {
     GridCell(CellAddr),
     ColHeader(u32),
     RowHeader(u32),
-    FormulaBar { char_index: usize },
+    FormulaBar {
+        char_index: usize,
+    },
     AddressBox,
-    MenuItem { level: usize, index: usize },
-    PromptField { char_index: usize },
+    MenuItem {
+        level: usize,
+        index: usize,
+    },
+    PromptField {
+        char_index: usize,
+    },
     PromptButton(PromptButton),
     GridEdge(EdgeDir),
+    /// A sheet tab, by tab-order index.
+    SheetTab(usize),
+    /// The `[+]` button after the last tab.
+    AddSheet,
+    /// A scroll marker at the tab bar's left or right end (hidden tabs on that side).
+    TabMarker(EdgeDir),
     None,
 }
 

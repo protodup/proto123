@@ -7,7 +7,7 @@ pub use graph::{CellKey, DependencyGraph, Precedents};
 
 use proto123_coord::{CellAddr, CellRange, SheetId};
 use proto123_formula::{CellSource, Formula, evaluate};
-use proto123_model::{CellContent, Sheet, Workbook};
+use proto123_model::{CellContent, Sheet, Workbook, WorkbookError, Worksheet};
 use proto123_value::{ErrorKind, Value};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -97,6 +97,11 @@ impl CalcBook {
         (book, report)
     }
 
+    /// A sheet id never used in this book; the engine gives it to a new sheet.
+    pub fn alloc_sheet_id(&mut self) -> SheetId {
+        self.workbook.alloc_id()
+    }
+
     pub fn workbook(&self) -> &Workbook {
         &self.workbook
     }
@@ -151,6 +156,83 @@ impl CalcBook {
             }
         }
         self.recalc_with_old(&changed, old_values)
+    }
+
+    /// Inserts a sheet at tab position `index`. Formulas that named the sheet before it existed
+    /// (or whose cross-sheet ranges now cover it) re-resolve and recalculate.
+    pub fn add_sheet(
+        &mut self,
+        index: usize,
+        sheet: Worksheet,
+    ) -> Result<RecalcReport, WorkbookError> {
+        let snapshot = self.snapshot(&self.graph.formulas_naming_sheets());
+        self.workbook.insert_sheet(index, sheet)?;
+        Ok(self.resync(snapshot))
+    }
+
+    /// Removes a sheet. Its own formulas leave the graph; formulas on other sheets that named it
+    /// evaluate to `#REF!` (or a shorter span) and recalculate.
+    pub fn remove_sheet(&mut self, id: SheetId) -> Result<RecalcReport, WorkbookError> {
+        let own = self.formula_keys_on(id);
+        let mut keys = self.graph.formulas_naming_sheets();
+        keys.extend(own);
+        keys.sort_unstable();
+        keys.dedup();
+        let snapshot = self.snapshot(&keys);
+        self.workbook.remove_sheet(id)?;
+        Ok(self.resync(snapshot))
+    }
+
+    /// Renames a sheet and re-resolves every formula that names the old or the new name.
+    /// Formula text is not rewritten here; the caller applies the rewrites as cell changes.
+    pub fn rename_sheet(&mut self, id: SheetId, new: &str) -> Result<RecalcReport, WorkbookError> {
+        let snapshot = self.snapshot(&self.graph.formulas_naming_sheets());
+        self.workbook.set_name(id, new)?;
+        Ok(self.resync(snapshot))
+    }
+
+    fn formula_keys_on(&self, sheet: SheetId) -> Vec<CellKey> {
+        let Some(ws) = self.workbook.sheet(sheet) else {
+            return Vec::new();
+        };
+        ws.cells
+            .iter()
+            .filter(|(_, cell)| matches!(cell.content, CellContent::Formula(_)))
+            .map(|(addr, _)| CellKey { sheet, addr })
+            .collect()
+    }
+
+    /// The precedents and value of each key before a change to the sheet set.
+    fn snapshot(&self, keys: &[CellKey]) -> Vec<(CellKey, Option<Precedents>, Value)> {
+        keys.iter()
+            .map(|key| {
+                (
+                    *key,
+                    self.graph.precedents(*key).cloned(),
+                    self.value(key.sheet, key.addr),
+                )
+            })
+            .collect()
+    }
+
+    /// Re-registers each snapshotted formula against the current sheet set. A formula whose
+    /// precedents changed becomes a root of the recalculation, with its pre-change value.
+    fn resync(&mut self, snapshot: Vec<(CellKey, Option<Precedents>, Value)>) -> RecalcReport {
+        let mut roots = Vec::new();
+        let mut old_values = HashMap::new();
+        for (key, old_precedents, old_value) in snapshot {
+            let formula = match self.content(key.sheet, key.addr) {
+                Some(CellContent::Formula(f)) => Some(f.clone()),
+                _ => None,
+            };
+            self.graph
+                .set_formula(key, formula.as_ref(), &self.workbook);
+            if formula.is_some() && self.graph.precedents(key).cloned() != old_precedents {
+                roots.push(key);
+                old_values.insert(key, old_value);
+            }
+        }
+        self.recalc_with_old(&roots, old_values)
     }
 
     /// Recalculates everything downstream of `changed` (including the roots themselves).

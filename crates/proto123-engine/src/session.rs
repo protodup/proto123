@@ -7,7 +7,7 @@ use crate::io::{Intent, Pending};
 use crate::menu::MenuState;
 use crate::point::PointState;
 use crate::prompt::Prompt;
-use crate::sheets::SavedViews;
+use crate::sheets::{SavedViews, SheetHit};
 use crate::strings::{StringKey, fill, text};
 use proto123_calc::{CalcBook, FIRST_SHEET};
 use proto123_coord::{CellAddr, CellRange, SheetId};
@@ -155,6 +155,8 @@ pub struct Session {
     /// `viewport` are its view; other sheets' views wait in `views` (FR-002).
     sheet: SheetId,
     views: SavedViews,
+    /// Where the pointer rests on the tab bar (`sheet.hover`).
+    pub(crate) sheet_hover: Option<SheetHit>,
     mode: Mode,
     active: CellAddr,
     anchor: Option<CellAddr>,
@@ -185,6 +187,7 @@ impl Session {
             doc: Document::new(),
             sheet: FIRST_SHEET,
             views: SavedViews::new(),
+            sheet_hover: None,
             mode: Mode::Ready,
             active: CellAddr::ORIGIN,
             anchor: None,
@@ -305,6 +308,7 @@ impl Session {
             self.prompt.clone(),
             self.status.clone(),
         );
+        let before_sheet = (self.sheet, self.sheet_hover);
         let before_announce = (
             self.mode,
             self.active,
@@ -314,7 +318,10 @@ impl Session {
             self.root_hover,
         );
         let prev_theme = self.theme;
-        self.status = None;
+        // Hovering the tab bar must not erase the message a click just set.
+        if !matches!(command, Command::SheetHover(_)) {
+            self.status = None;
+        }
         let mut cells_changed = false;
         let mut full = false;
         match command {
@@ -369,6 +376,12 @@ impl Session {
             Command::FileNewWorkbook => cells_changed = self.file_new_workbook(),
             Command::FileSave => self.file_save(),
             Command::FileOpen => self.file_open(),
+            Command::SheetAdd => cells_changed = self.sheet_add(),
+            Command::SheetNext => self.sheet_step(1),
+            Command::SheetPrevious => self.sheet_step(-1),
+            Command::SheetSelect(index) => self.sheet_select(index),
+            Command::SheetRename => self.sheet_rename(),
+            Command::SheetHover(hit) => self.set_sheet_hover(hit),
             Command::ViewCycleTheme => {
                 self.cycle_theme();
                 full = true;
@@ -422,6 +435,7 @@ impl Session {
             self.prompt.clone(),
             self.status.clone(),
         );
+        let after_sheet = (self.sheet, self.sheet_hover);
         let after_announce = (
             self.mode,
             self.active,
@@ -435,7 +449,7 @@ impl Session {
         }
         let redraw = if full {
             Redraw::Full
-        } else if cells_changed || before != after {
+        } else if cells_changed || before != after || before_sheet != after_sheet {
             Redraw::Regions
         } else {
             Redraw::None
@@ -521,6 +535,7 @@ impl Session {
             .first()
             .map_or(FIRST_SHEET, |s| s.id);
         self.views.clear();
+        self.sheet_hover = None;
         self.mode = Mode::Ready;
         self.active = CellAddr::ORIGIN;
         self.anchor = None;

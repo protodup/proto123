@@ -89,7 +89,17 @@ fn error_tokens_use_the_error_token_colour_and_the_error_status_too() {
     s.dispatch(Command::CellCommitEdit(Then::Stay));
     let mut buf = Buffer::empty(area);
     render(&s, area, &mut buf);
-    let status = buf.cell((0, 23)).expect("status drawn");
+    // The status message follows the sheet tab bar on the same row, so find its first column.
+    let message = s.status().expect("status set").message();
+    let row: String = (0..80)
+        .map(|x| buf.cell((x, 23)).expect("status row").symbol().to_owned())
+        .collect();
+    let x = row
+        .find(&message)
+        .expect("status message drawn on the status row");
+    let status = buf
+        .cell((u16::try_from(x).unwrap(), 23))
+        .expect("status drawn");
     assert_eq!(
         status.fg,
         ratatui::style::Color::Rgb(255, 255, 0),

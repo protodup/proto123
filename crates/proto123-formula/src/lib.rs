@@ -73,6 +73,12 @@ impl Formula {
         Self::from_expr(self.expr.remap_move(src, dc, dr, dest, host))
     }
 
+    /// Returns a copy with every across-sheet span (`First:Last!`) replaced by the pair `f`
+    /// returns for its two ends. The engine uses it to put reversed ends into tab order (FR-062).
+    pub fn map_across(&self, f: &dyn Fn(&SheetRef, &SheetRef) -> (SheetRef, SheetRef)) -> Self {
+        Self::from_expr(self.expr.mapped_across(f))
+    }
+
     /// Returns a copy with every reference to sheet `old` renamed to `new`, or `None` when the
     /// formula does not name `old` (FR-011).
     pub fn rename_sheet(&self, old: &str, new: &str) -> Option<Self> {

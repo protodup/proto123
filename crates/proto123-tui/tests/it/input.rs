@@ -319,3 +319,178 @@ fn hovering_each_button_focuses_it() {
         assert_eq!(s.prompt().and_then(Prompt::focus), Some(button));
     }
 }
+
+/// A ready session over the named sheets, drawn once so the layout map has the tab bar.
+fn tab_bar_session(names: &[&str]) -> (Session, proto123_tui::LayoutMap) {
+    let mut wb = proto123_model::Workbook::new();
+    wb.set_name(wb.sheets()[0].id, names[0]).unwrap();
+    for name in &names[1..] {
+        let id = wb.alloc_id();
+        wb.insert_sheet(wb.sheets().len(), proto123_model::Worksheet::new(id, *name))
+            .unwrap();
+    }
+    let mut s = Session::new(high_contrast(), HostKind::Native);
+    s.replace_workbook(wb, proto123_engine::Document::new());
+    let area = Rect::new(0, 0, 80, 24);
+    let mut buf = Buffer::empty(area);
+    s.dispatch(Command::SessionResize { cols: 80, rows: 22 });
+    let map = render(&s, area, &mut buf);
+    (s, map)
+}
+
+/// The grid row of the tab bar (the status row of an 80×24 screen).
+const TAB_ROW: u16 = 23;
+
+/// The first column of the drawn target `want` on the tab bar.
+fn bar_col(map: &proto123_tui::LayoutMap, want: proto123_tui::HitTarget) -> u16 {
+    map.entries()
+        .iter()
+        .find(|(_, t)| *t == want)
+        .map(|(r, _)| r.x)
+        .unwrap_or_else(|| panic!("{want:?} not drawn"))
+}
+
+fn click_at(
+    mapper: &mut InputMapper,
+    s: &Session,
+    map: &proto123_tui::LayoutMap,
+    col: u16,
+    row: u16,
+    t_ms: u64,
+) -> Vec<Command> {
+    mapper.map(
+        RawEvent {
+            t_ms,
+            kind: RawKind::PointerDown {
+                at: Pos::Cell { col, row },
+                button: proto123_tui::Button::Left,
+                mods: proto123_tui::Mods::default(),
+            },
+        },
+        map,
+        s,
+    )
+}
+
+#[test]
+fn ctrl_page_keys_switch_sheets_in_ready() {
+    let (s, map) = tab_bar_session(&["Sheet1", "Two"]);
+    let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
+    let ctrl = proto123_tui::Mods {
+        ctrl: true,
+        ..proto123_tui::Mods::default()
+    };
+    let down = mapper.map(
+        event(RawKind::Key {
+            key: Key::PageDown,
+            mods: ctrl,
+        }),
+        &map,
+        &s,
+    );
+    assert_eq!(down, vec![Command::SheetNext]);
+    let up = mapper.map(
+        event(RawKind::Key {
+            key: Key::PageUp,
+            mods: ctrl,
+        }),
+        &map,
+        &s,
+    );
+    assert_eq!(up, vec![Command::SheetPrevious]);
+    let plain = mapper.map(
+        event(RawKind::Key {
+            key: Key::PageDown,
+            mods: proto123_tui::Mods::default(),
+        }),
+        &map,
+        &s,
+    );
+    assert_eq!(
+        plain,
+        vec![Command::NavPageScroll {
+            horizontal: false,
+            dir: 1
+        }],
+        "plain Page Down still scrolls the grid"
+    );
+}
+
+#[test]
+fn clicking_a_tab_selects_it_and_double_clicking_renames_it() {
+    let (s, map) = tab_bar_session(&["Sheet1", "Two"]);
+    let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
+    let two = bar_col(&map, proto123_tui::HitTarget::SheetTab(1));
+    assert_eq!(
+        click_at(&mut mapper, &s, &map, two, TAB_ROW, 0),
+        vec![Command::SheetSelect(1)]
+    );
+    assert_eq!(
+        click_at(&mut mapper, &s, &map, two, TAB_ROW, 200),
+        vec![Command::SheetSelect(1), Command::SheetRename],
+        "a second press on the same tab within 500 ms renames it"
+    );
+}
+
+#[test]
+fn clicking_the_add_button_adds_a_sheet() {
+    let (s, map) = tab_bar_session(&["Sheet1"]);
+    let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
+    let add = bar_col(&map, proto123_tui::HitTarget::AddSheet);
+    assert_eq!(
+        click_at(&mut mapper, &s, &map, add, TAB_ROW, 0),
+        vec![Command::SheetAdd]
+    );
+}
+
+#[test]
+fn clicking_a_scroll_marker_selects_the_nearest_hidden_sheet_on_that_side() {
+    let names: Vec<String> = (1..=30).map(|n| format!("Sheet{n:02}")).collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (s, map) = tab_bar_session(&refs);
+    let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
+    let right = bar_col(
+        &map,
+        proto123_tui::HitTarget::TabMarker(proto123_tui::EdgeDir::Right),
+    );
+    let visible_last = map
+        .entries()
+        .iter()
+        .filter_map(|(_, t)| match t {
+            proto123_tui::HitTarget::SheetTab(i) => Some(*i),
+            _ => None,
+        })
+        .max()
+        .unwrap();
+    assert_eq!(
+        click_at(&mut mapper, &s, &map, right, TAB_ROW, 0),
+        vec![Command::SheetSelect(visible_last + 1)]
+    );
+}
+
+#[test]
+fn pointer_motion_over_the_bar_reports_the_hover_once() {
+    let (s, map) = tab_bar_session(&["Sheet1", "Two"]);
+    let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
+    let two = bar_col(&map, proto123_tui::HitTarget::SheetTab(1));
+    let motion = |col: u16, row: u16| {
+        event(RawKind::PointerMove {
+            at: Pos::Cell { col, row },
+            buttons_down: false,
+            mods: proto123_tui::Mods::default(),
+        })
+    };
+    assert_eq!(
+        mapper.map(motion(two, TAB_ROW), &map, &s),
+        vec![Command::SheetHover(Some(proto123_engine::SheetHit::Tab(1)))]
+    );
+    assert!(
+        mapper.map(motion(two + 1, TAB_ROW), &map, &s).is_empty(),
+        "moving within the same tab reports nothing new"
+    );
+    assert_eq!(
+        mapper.map(motion(5, 10), &map, &s),
+        vec![Command::SheetHover(None)],
+        "leaving the bar clears the hover"
+    );
+}

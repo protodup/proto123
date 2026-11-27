@@ -3,8 +3,9 @@
 
 use crate::document::SourceFormat;
 use crate::io::UtcMillis;
+use crate::sheets::normalize_spans;
 use chrono::DateTime;
-use proto123_model::Workbook;
+use proto123_model::{CellContent, Workbook};
 use proto123_ods::{OdsError, SaveMeta, read_ods, write_ods};
 use proto123_package::{LoadReport, Loaded, ReadLimits};
 
@@ -35,16 +36,38 @@ pub fn encode(workbook: &Workbook, now: UtcMillis) -> Vec<u8> {
 
 /// Reads a loaded file. Only `.ods` is read so far; other types are `Unsupported` until their
 /// stories add readers.
-pub fn decode(
-    name: &str,
-    bytes: &[u8],
-) -> Result<(Workbook, LoadReport, SourceFormat), FileError> {
+pub fn decode(name: &str, bytes: &[u8]) -> Result<(Workbook, LoadReport, SourceFormat), FileError> {
     if !has_extension(name, "ods") {
         return Err(FileError::Unsupported);
     }
-    let Loaded { workbook, report } =
-        read_ods(bytes, &ReadLimits::default()).map_err(FileError::Ods)?;
+    let Loaded {
+        mut workbook,
+        report,
+    } = read_ods(bytes, &ReadLimits::default()).map_err(FileError::Ods)?;
+    normalize_formula_spans(&mut workbook);
     Ok((workbook, report, SourceFormat::Ods))
+}
+
+/// Puts every reversed across-sheet span in tab order (FR-062), so a loaded formula reads the
+/// same as one typed in tab order.
+fn normalize_formula_spans(workbook: &mut Workbook) {
+    let mut fixes = Vec::new();
+    for ws in workbook.sheets() {
+        for (addr, cell) in ws.cells.iter() {
+            if let CellContent::Formula(f) = &cell.content {
+                let normal = normalize_spans(workbook, f.clone());
+                if normal != *f {
+                    fixes.push((ws.id, addr, normal));
+                }
+            }
+        }
+    }
+    for (sheet, addr, formula) in fixes {
+        if let Some(ws) = workbook.sheet_mut(sheet) {
+            ws.cells
+                .set_content(addr, Some(CellContent::Formula(formula)));
+        }
+    }
 }
 
 /// The document name: the base name without its extension (data-model `Document.name`).

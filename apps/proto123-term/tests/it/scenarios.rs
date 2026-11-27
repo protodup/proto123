@@ -1,10 +1,12 @@
 use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use proto123_term::translate::translate;
 use proto123_engine::HostKind;
-use proto123_testkit::scenarios::s002::us1;
-use proto123_testkit::{TargetTranslate, check_target_with_theme, scenarios, translate_script};
+use proto123_term::translate::translate;
+use proto123_testkit::scenarios::s002::{us1, us2};
+use proto123_testkit::{
+    TargetTranslate, check_target_with_theme, replay_with_theme, scenarios, translate_script,
+};
 use proto123_theme::CapabilityProfile;
 use proto123_tui::{Button, Key, Mods, Pos, RawEvent, RawKind};
 
@@ -158,11 +160,34 @@ fn keyboard_only_scenarios_complete_without_mouse_events() {
 fn us1_save_and_reopen_through_terminal_keys() {
     let events = translate_script(&Native, us1::SCRIPT).expect("terminal translation");
     let round = us1::round_trip(&events, HostKind::Native).expect("round trip");
-    assert_eq!(round.reopened.cells, round.saved.cells, "reopened cells and values match");
+    assert_eq!(
+        round.reopened.cells, round.saved.cells,
+        "reopened cells and values match"
+    );
     assert_eq!(round.reopened.mode, proto123_engine::Mode::Ready);
-    assert_eq!(round.reopened.active, "A1", "a reopened file starts at A1 (FR-020)");
-    assert!(round.same_workbook, "reopened workbook has the same content");
+    assert_eq!(
+        round.reopened.active, "A1",
+        "a reopened file starts at A1 (FR-020)"
+    );
+    assert!(
+        round.same_workbook,
+        "reopened workbook has the same content"
+    );
     assert!(round.costs_unchanged, "the second sheet is untouched");
     us1::native_save_asks_before_overwriting(&events).expect("overwrite asks first");
     us1::failed_save_keeps_the_state(&events).expect("failed save changes nothing");
+}
+
+/// T074: the shared US2 keyboard and mouse scripts, through the terminal's translation, end in the
+/// shared sheet state; the keyboard script undoes and redoes every add and rename on the way.
+#[test]
+fn us2_sheets_through_terminal_keys_and_mouse() {
+    let theme = CapabilityProfile::detect(Some("xterm-256color"), Some("truecolor")).theme();
+    let keys = translate_script(&Native, us2::KEYS).expect("terminal translation");
+    let (session, _) = replay_with_theme(&keys, theme);
+    assert_eq!(us2::summary(&session), us2::expected_keys());
+
+    let mouse = translate_script(&Native, us2::MOUSE).expect("terminal translation");
+    let (session, _) = replay_with_theme(&mouse, theme);
+    assert_eq!(us2::summary(&session), us2::expected_mouse());
 }

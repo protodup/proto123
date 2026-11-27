@@ -46,9 +46,9 @@ fn slash_opens_menu_arrows_wrap_letters_activate_and_esc_steps_up() {
     assert_eq!(menu.highlighted, 0);
     assert_eq!(menu.second_line_text(CATALOG), "New  Open  Save");
 
-    // Left wraps around to View (index 3), Right wraps back to File (index 0).
+    // Left wraps around to View (index 4), Right wraps back to File (index 0).
     send_key(&mut s, &mut mapper, Key::Left);
-    assert_eq!(s.menu().unwrap().highlighted, 3);
+    assert_eq!(s.menu().unwrap().highlighted, 4);
     assert_eq!(s.menu().unwrap().second_line_text(CATALOG), "Theme");
     send_key(&mut s, &mut mapper, Key::Right);
     assert_eq!(s.menu().unwrap().highlighted, 0);

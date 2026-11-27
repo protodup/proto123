@@ -4,8 +4,10 @@
 use crate::command::{CaretKey, Then};
 use crate::entry::{classify_entry, text_too_long};
 use crate::session::{EditState, Mode, Session, Status, StatusArgs, StatusKind};
+use crate::sheets::normalize_spans;
 use crate::strings::StringKey;
 use proto123_coord::CellAddr;
+use proto123_model::CellContent;
 use proto123_ops::Op;
 use proto123_value::MAX_TEXT;
 
@@ -186,6 +188,13 @@ impl Session {
         self.set_edit(None);
         self.set_extend_mode(false);
         self.set_mode(Mode::Ready);
+        let content = match content {
+            Some(CellContent::Formula(f)) => Some(CellContent::Formula(normalize_spans(
+                self.calc().workbook(),
+                f,
+            ))),
+            other => other,
+        };
         let active = self.active();
         let changed = self.apply_op(Op::SetCell {
             addr: active,

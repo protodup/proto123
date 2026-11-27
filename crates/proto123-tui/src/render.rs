@@ -2,12 +2,15 @@
 //! drawn target in the `LayoutMap` in the same pass. All colors and metrics come from the
 //! session's theme tokens.
 
-use crate::layout::{ADDRESS_BOX_WIDTH, FOOTER_ROWS, HEADER_ROWS, meets_minimum};
-use crate::layout_map::{HitTarget, LayoutMap};
+use crate::layout::{
+    ADD_BUTTON_WIDTH, ADDRESS_BOX_WIDTH, FOOTER_ROWS, HEADER_ROWS, meets_minimum, tab_bar_budget,
+};
+use crate::layout_map::{EdgeDir, HitTarget, LayoutMap};
 use crate::style::{style, style_with_modifier};
+use crate::tabs::{tab_label, tab_window};
 use proto123_coord::{CellAddr, MAX_COL, MAX_ROW, col_letters};
 use proto123_engine::menu::second_line_for_node;
-use proto123_engine::{CATALOG, Mode, Prompt, PromptButton, Session, StringKey, text};
+use proto123_engine::{CATALOG, Mode, Prompt, PromptButton, Session, SheetHit, StringKey, text};
 use proto123_model::{Alignment, CellContent};
 use proto123_theme::GlyphSet;
 use proto123_value::Value;
@@ -277,16 +280,17 @@ pub fn render(session: &Session, area: Rect, buf: &mut Buffer) -> LayoutMap {
         }
     }
 
-    // Status bar.
+    // Status bar: the sheet tab bar first, then the status message in the rest of the row.
     let status_y = area.y + area.height - 1;
     let status_rect = Rect::new(area.x, status_y, area.width, 1);
     buf.set_style(status_rect, style(tokens.status));
+    let message_x = render_tab_bar(session, area, buf, &mut map);
     if let Some(status) = session.status() {
         let st = match status.kind {
             proto123_engine::StatusKind::Error => style(tokens.error),
             proto123_engine::StatusKind::Info => style(tokens.status),
         };
-        put(buf, area, area.x, status_y, &status.message(), st);
+        put(buf, area, message_x, status_y, &status.message(), st);
     }
     if session.extend_mode() {
         let ext = text(StringKey::StatusExt);
@@ -295,6 +299,81 @@ pub fn render(session: &Session, area: Rect, buf: &mut Buffer) -> LayoutMap {
         put(buf, area, ext_x, status_y, ext, style(tokens.badge));
     }
     map
+}
+
+/// Draws the sheet tab bar on the status row (FR-006): the visible tabs, scroll markers where
+/// tabs are hidden, and `[+]`. Returns the column where the status message may start.
+fn render_tab_bar(session: &Session, area: Rect, buf: &mut Buffer, map: &mut LayoutMap) -> u16 {
+    let tokens = session.theme().tokens;
+    let glyphs = session.theme().glyphs;
+    let y = area.y + area.height - 1;
+    let budget = tab_bar_budget(area.width);
+    let workbook = session.calc().workbook();
+    let sheets = workbook.sheets();
+    let active = workbook.index_of(session.active_sheet()).unwrap_or(0);
+    let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
+    let run_width = budget.saturating_sub(1 + ADD_BUTTON_WIDTH);
+    let window = tab_window(&names, active, usize::from(run_width));
+    let hover = session.sheet_hover();
+
+    let mut x = area.x;
+    if window.left_marker {
+        put(
+            buf,
+            area,
+            x,
+            y,
+            &glyphs.tab_marker_left().to_string(),
+            style(tokens.status),
+        );
+        map.push(Rect::new(x, y, 1, 1), HitTarget::TabMarker(EdgeDir::Left));
+        x += 1;
+    }
+    for (i, sheet) in sheets
+        .iter()
+        .enumerate()
+        .take(window.last + 1)
+        .skip(window.first)
+    {
+        let label = tab_label(&sheet.name, glyphs);
+        let text = if i == active {
+            format!("[{label}]")
+        } else {
+            format!(" {label} ")
+        };
+        let width = u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
+        let st = if hover == Some(SheetHit::Tab(i)) {
+            style(tokens.tab_hover)
+        } else if i == active {
+            style(tokens.tab_active)
+        } else {
+            style(tokens.status)
+        };
+        put(buf, area, x, y, &text, st);
+        map.push(Rect::new(x, y, width, 1), HitTarget::SheetTab(i));
+        x = x.saturating_add(width);
+    }
+    if window.right_marker {
+        put(
+            buf,
+            area,
+            x,
+            y,
+            &glyphs.tab_marker_right().to_string(),
+            style(tokens.status),
+        );
+        map.push(Rect::new(x, y, 1, 1), HitTarget::TabMarker(EdgeDir::Right));
+        x += 1;
+    }
+    x = x.saturating_add(1);
+    let add_st = if hover == Some(SheetHit::Add) {
+        style(tokens.tab_hover)
+    } else {
+        style(tokens.status)
+    };
+    put(buf, area, x, y, "[+]", add_st);
+    map.push(Rect::new(x, y, ADD_BUTTON_WIDTH, 1), HitTarget::AddSheet);
+    x.saturating_add(ADD_BUTTON_WIDTH + 1)
 }
 
 fn render_context_area(session: &Session, area: Rect, buf: &mut Buffer, map: &mut LayoutMap) {

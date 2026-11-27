@@ -43,7 +43,17 @@ impl Session {
             });
             return false;
         };
-        self.calc_mut().apply(&delta.before_changes());
+        let inverse = delta.invert();
+        self.before_structure_change(&inverse);
+        if inverse.apply_to(self.calc_mut()).is_err() {
+            self.set_status(Status {
+                key: StringKey::DiagSheetChangeRefused,
+                args: StatusArgs::default(),
+                hint: None,
+                kind: StatusKind::Error,
+            });
+            return false;
+        }
         self.record_step();
         true
     }
@@ -61,7 +71,15 @@ impl Session {
             });
             return false;
         };
-        self.calc_mut().apply(&delta.after_changes());
+        if delta.apply_to(self.calc_mut()).is_err() {
+            self.set_status(Status {
+                key: StringKey::DiagSheetChangeRefused,
+                args: StatusArgs::default(),
+                hint: None,
+                kind: StatusKind::Error,
+            });
+            return false;
+        }
         self.record_step();
         true
     }

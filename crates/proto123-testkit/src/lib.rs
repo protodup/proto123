@@ -33,7 +33,7 @@ pub struct Scenario {
 /// Parses the key DSL: plain characters type themselves; `<enter>`, `<tab>`, `<btab>`,
 /// `<esc>`, `<left>`, `<right>`, `<up>`, `<down>`, `<s-left>`, `<s-right>`, `<s-up>`,
 /// `<s-down>`, `<c-z>`, `<c-y>`, `<bs>`, `<del>`, `<home>`, `<end>`, `<pgup>`, `<pgdn>`,
-/// `<f2>`, `<f8>` are named keys.
+/// `<f2>`, `<f8>`, `<c-pgdn>`, `<c-pgup>` are named keys.
 pub fn keys(script: &str) -> Result<Vec<RawKind>, String> {
     let mut out = Vec::new();
     let mut rest = script;
@@ -67,6 +67,8 @@ pub fn keys(script: &str) -> Result<Vec<RawKind>, String> {
                 "c-s" => (Key::Char('s'), ctrl),
                 "c-o" => (Key::Char('o'), ctrl),
                 "c-y" => (Key::Char('y'), ctrl),
+                "c-pgdn" => (Key::PageDown, ctrl),
+                "c-pgup" => (Key::PageUp, ctrl),
                 "bs" => (Key::Backspace, Mods::default()),
                 "del" => (Key::Delete, Mods::default()),
                 "home" => (Key::Home, Mods::default()),

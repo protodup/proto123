@@ -6,8 +6,16 @@ use proto123_theme::GridMetrics;
 pub(crate) const HEADER_ROWS: u16 = 3;
 /// Width of the address box on the control line (`[A1]` padded).
 pub(crate) const ADDRESS_BOX_WIDTH: u16 = 8;
-/// Rows below the grid: status bar.
+/// Rows below the grid: status bar, which also carries the sheet tab bar (FR-006).
 pub(crate) const FOOTER_ROWS: u16 = 1;
+/// Width of the `[+]` add-sheet button.
+pub(crate) const ADD_BUTTON_WIDTH: u16 = 3;
+
+/// Columns the tab bar may use on the status row: half the width. The status message gets the
+/// rest of the row, so long tab bars never hide the message.
+pub(crate) fn tab_bar_budget(width: u16) -> u16 {
+    width / 2
+}
 
 /// Visible grid size in cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

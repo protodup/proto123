@@ -5,5 +5,5 @@ mod ops;
 mod undo;
 
 pub use delta::{SheetCellChange, SheetChange, Step};
-pub use ops::Op;
+pub use ops::{Op, add_sheet, rename_sheet};
 pub use undo::{DEFAULT_CAPACITY, UndoStack};

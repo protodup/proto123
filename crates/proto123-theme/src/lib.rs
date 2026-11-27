@@ -51,6 +51,24 @@ impl GlyphSet {
             _ => None,
         }
     }
+
+    /// Marks a tab bar edge that has hidden tabs on that side (left).
+    pub fn tab_marker_left(self) -> char {
+        '<'
+    }
+
+    /// Marks a tab bar edge that has hidden tabs on that side (right).
+    pub fn tab_marker_right(self) -> char {
+        '>'
+    }
+
+    /// Ends a tab name that is cut to fit the bar (FR-008).
+    pub fn ellipsis(self) -> char {
+        match self {
+            Self::Box => '…',
+            Self::Ascii => '~',
+        }
+    }
 }
 
 /// A foreground/background pair for one named token.
@@ -71,6 +89,10 @@ pub struct ThemeTokens {
     pub menu_highlight: Pair,
     pub control_line: Pair,
     pub status: Pair,
+    /// The active sheet's tab: inverted video, with brackets drawn around its name (FR-006).
+    pub tab_active: Pair,
+    /// A sheet tab or `[+]` under the pointer (FR-007).
+    pub tab_hover: Pair,
     pub badge: Pair,
     pub error: Pair,
     pub border: Pair,

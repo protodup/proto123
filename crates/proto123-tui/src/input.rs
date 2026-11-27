@@ -4,7 +4,9 @@ use crate::layout::{grid_area, meets_minimum};
 use crate::layout_map::{EdgeDir, HitTarget, LayoutMap};
 use crate::raw::{Button, Key, Mods, Pos, RawEvent, RawKind};
 use proto123_coord::{CellAddr, MAX_COL, MAX_ROW};
-use proto123_engine::{CaretKey, Command, HomeKind, Mode, Prompt, PromptButton, Session, Then};
+use proto123_engine::{
+    CaretKey, Command, HomeKind, Mode, Prompt, PromptButton, Session, SheetHit, Then,
+};
 use proto123_theme::GridMetrics;
 
 const DOUBLE_CLICK_MS: u64 = 500;
@@ -32,6 +34,9 @@ pub struct InputMapper {
     last_press: Option<(CellAddr, u64)>,
     drag: Option<DragKind>,
     hover: Option<HitTarget>,
+    /// The last tab press, for double-click rename (same tab, within `DOUBLE_CLICK_MS`).
+    last_tab: Option<(usize, u64)>,
+    sheet_hover: Option<SheetHit>,
 }
 
 impl InputMapper {
@@ -41,6 +46,8 @@ impl InputMapper {
             last_press: None,
             drag: None,
             hover: None,
+            last_tab: None,
+            sheet_hover: None,
         }
     }
 
@@ -92,11 +99,11 @@ impl InputMapper {
                 self.drag = None;
                 let was_menu = matches!(self.hover, Some(HitTarget::MenuItem { .. }));
                 self.hover = None;
+                let mut cmds = self.clear_sheet_hover();
                 if was_menu {
-                    vec![Command::MenuHover(None)]
-                } else {
-                    Vec::new()
+                    cmds.push(Command::MenuHover(None));
                 }
+                cmds
             }
             RawKind::Wheel { dx, dy, mods } if !layout.is_empty() => map_wheel(dx, dy, mods),
             _ => Vec::new(),
@@ -180,6 +187,47 @@ impl InputMapper {
                         }
                     }
                     Mode::Menu => Vec::new(),
+                }
+            }
+            HitTarget::SheetTab(index) => {
+                self.drag = None;
+                self.last_press = None;
+                if session.mode() != Mode::Ready {
+                    return Vec::new();
+                }
+                let double = self.last_tab.is_some_and(|(prev, prev_t)| {
+                    prev == index && t_ms.saturating_sub(prev_t) <= DOUBLE_CLICK_MS
+                });
+                if double {
+                    self.last_tab = None;
+                    vec![Command::SheetSelect(index), Command::SheetRename]
+                } else {
+                    self.last_tab = Some((index, t_ms));
+                    vec![Command::SheetSelect(index)]
+                }
+            }
+            HitTarget::AddSheet => {
+                self.drag = None;
+                self.last_press = None;
+                if session.mode() == Mode::Ready {
+                    vec![Command::SheetAdd]
+                } else {
+                    Vec::new()
+                }
+            }
+            HitTarget::TabMarker(dir) => {
+                self.drag = None;
+                self.last_press = None;
+                let Some((first, last)) = visible_tabs(layout) else {
+                    return Vec::new();
+                };
+                let hidden = match dir {
+                    EdgeDir::Left => first.checked_sub(1),
+                    _ => Some(last + 1),
+                };
+                match (session.mode(), hidden) {
+                    (Mode::Ready, Some(index)) => vec![Command::SheetSelect(index)],
+                    _ => Vec::new(),
                 }
             }
             HitTarget::FormulaBar { char_index } => {
@@ -287,13 +335,54 @@ impl InputMapper {
         }
         let was_menu = matches!(self.hover, Some(HitTarget::MenuItem { .. }));
         self.hover = Some(target);
+        let mut cmds = self.sheet_hover_to(sheet_hit(target));
         match target {
-            HitTarget::MenuItem { index, .. } => vec![Command::MenuHover(Some(index))],
-            HitTarget::PromptButton(btn) => vec![Command::PromptFocus(btn)],
-            _ if was_menu => vec![Command::MenuHover(None)],
-            _ => Vec::new(),
+            HitTarget::MenuItem { index, .. } => cmds.push(Command::MenuHover(Some(index))),
+            HitTarget::PromptButton(btn) => cmds.push(Command::PromptFocus(btn)),
+            _ if was_menu => cmds.push(Command::MenuHover(None)),
+            _ => {}
         }
+        cmds
     }
+
+    /// Reports the tab-bar hover when it changes (FR-007), and only then.
+    fn sheet_hover_to(&mut self, hit: Option<SheetHit>) -> Vec<Command> {
+        if self.sheet_hover == hit {
+            return Vec::new();
+        }
+        self.sheet_hover = hit;
+        vec![Command::SheetHover(hit)]
+    }
+
+    fn clear_sheet_hover(&mut self) -> Vec<Command> {
+        self.sheet_hover_to(None)
+    }
+}
+
+/// The tab-bar hover a target stands for, if any.
+fn sheet_hit(target: HitTarget) -> Option<SheetHit> {
+    match target {
+        HitTarget::SheetTab(index) => Some(SheetHit::Tab(index)),
+        HitTarget::AddSheet => Some(SheetHit::Add),
+        HitTarget::TabMarker(EdgeDir::Left) => Some(SheetHit::MarkerLeft),
+        HitTarget::TabMarker(_) => Some(SheetHit::MarkerRight),
+        _ => None,
+    }
+}
+
+/// The first and last tab index drawn in the last frame, if the tab bar is drawn.
+fn visible_tabs(layout: &LayoutMap) -> Option<(usize, usize)> {
+    layout
+        .entries()
+        .iter()
+        .filter_map(|(_, target)| match target {
+            HitTarget::SheetTab(index) => Some(*index),
+            _ => None,
+        })
+        .fold(None, |range, index| match range {
+            None => Some((index, index)),
+            Some((first, last)) => Some((first.min(index), last.max(index))),
+        })
 }
 
 fn map_wheel(dx: i32, dy: i32, mods: Mods) -> Vec<Command> {
@@ -368,6 +457,10 @@ fn map_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
             Key::BackTab | Key::Tab => vec![Command::NavMoveRelative { dcol: -1, drow: 0 }],
             Key::Enter if mods.shift => vec![Command::NavMoveRelative { dcol: 0, drow: -1 }],
             Key::Enter => vec![Command::NavMoveRelative { dcol: 0, drow: 1 }],
+            Key::PageUp if mods.ctrl && !mods.alt && !mods.meta => {
+                vec![Command::SheetPrevious]
+            }
+            Key::PageDown if mods.ctrl && !mods.alt && !mods.meta => vec![Command::SheetNext],
             Key::PageUp => vec![Command::NavPageScroll {
                 horizontal: mods.alt,
                 dir: -1,

@@ -14,3 +14,5 @@ mod pixel;
 mod redraw;
 #[cfg(test)]
 mod render;
+#[cfg(test)]
+mod tabs;

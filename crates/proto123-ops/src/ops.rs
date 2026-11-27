@@ -1,4 +1,4 @@
-use crate::delta::Step;
+use crate::delta::{SheetChange, Step};
 use proto123_calc::{CalcBook, CellKey};
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, SheetId};
 use proto123_formula::MoveHost;
@@ -266,5 +266,45 @@ fn build_step(calc: &CalcBook, planned: Planned) -> Step {
     Step {
         cells,
         structure: None,
+    }
+}
+
+/// The step that adds the empty sheet `id` at tab position `index` (FR-010). Undo removes it.
+pub fn add_sheet(id: SheetId, index: usize, name: String) -> Step {
+    Step {
+        cells: Vec::new(),
+        structure: Some(SheetChange::Add { id, index, name }),
+    }
+}
+
+/// The step that renames sheet `id` to `new`. Every formula on every sheet that names the old
+/// name is rewritten in the same step (FR-012, US2 scenario 6). Empty when `id` does not exist.
+pub fn rename_sheet(calc: &CalcBook, id: SheetId, new: &str) -> Step {
+    let Some(old) = calc.workbook().sheet(id).map(|s| s.name.clone()) else {
+        return Step::default();
+    };
+    let mut cells = Vec::new();
+    for ws in calc.workbook().sheets() {
+        for (addr, cell) in ws.cells.iter() {
+            let CellContent::Formula(f) = &cell.content else {
+                continue;
+            };
+            if let Some(rewritten) = f.rename_sheet(&old, new) {
+                cells.push((
+                    ws.id,
+                    addr,
+                    Some(CellContent::Formula(f.clone())),
+                    Some(CellContent::Formula(rewritten)),
+                ));
+            }
+        }
+    }
+    Step {
+        cells,
+        structure: Some(SheetChange::Rename {
+            id,
+            old,
+            new: new.to_owned(),
+        }),
     }
 }

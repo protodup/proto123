@@ -2,8 +2,10 @@
 //! which go through the same translation the wasm exports use.
 
 use proto123_engine::{HostKind, Session};
-use proto123_testkit::scenarios::s002::us1;
-use proto123_testkit::{TargetTranslate, check_target, scenarios, translate_script};
+use proto123_testkit::scenarios::s002::{us1, us2};
+use proto123_testkit::{
+    TargetTranslate, check_target, replay_with_theme, scenarios, translate_script,
+};
 use proto123_theme::{GridMetrics, high_contrast};
 use proto123_tui::{
     Button, CellMetrics, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render,
@@ -242,9 +244,31 @@ fn only_keys_the_core_maps_are_consumed() {
 fn us1_save_and_reopen_through_web_keys() {
     let events = translate_script(&Web, us1::SCRIPT).expect("web translation");
     let round = us1::round_trip(&events, proto123_engine::HostKind::Web).expect("round trip");
-    assert_eq!(round.reopened.cells, round.saved.cells, "reopened cells and values match");
+    assert_eq!(
+        round.reopened.cells, round.saved.cells,
+        "reopened cells and values match"
+    );
     assert_eq!(round.reopened.mode, proto123_engine::Mode::Ready);
-    assert_eq!(round.reopened.active, "A1", "a reopened file starts at A1 (FR-020)");
-    assert!(round.same_workbook, "reopened workbook has the same content");
+    assert_eq!(
+        round.reopened.active, "A1",
+        "a reopened file starts at A1 (FR-020)"
+    );
+    assert!(
+        round.same_workbook,
+        "reopened workbook has the same content"
+    );
     assert!(round.costs_unchanged, "the second sheet is untouched");
+}
+
+/// T074: the shared US2 keyboard and mouse scripts, through the web's DOM-shaped translation, end
+/// in the shared sheet state; the keyboard script undoes and redoes every add and rename on the way.
+#[test]
+fn us2_sheets_through_web_keys_and_mouse() {
+    let keys = translate_script(&Web, us2::KEYS).expect("web translation");
+    let (session, _) = replay_with_theme(&keys, high_contrast());
+    assert_eq!(us2::summary(&session), us2::expected_keys());
+
+    let mouse = translate_script(&Web, us2::MOUSE).expect("web translation");
+    let (session, _) = replay_with_theme(&mouse, high_contrast());
+    assert_eq!(us2::summary(&session), us2::expected_mouse());
 }

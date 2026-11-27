@@ -174,6 +174,36 @@ impl Expr {
         changed.then_some(out)
     }
 
+    /// Every across-sheet span (`First:Last!`) replaced by the pair `f` returns for its ends.
+    pub(crate) fn mapped_across(
+        &self,
+        f: &dyn Fn(&SheetRef, &SheetRef) -> (SheetRef, SheetRef),
+    ) -> Self {
+        let span = |sheet: &Option<SheetSpan>| sheet.as_ref().map(|s| mapped_span(s, f));
+        match self {
+            Self::Number(_) | Self::Text(_) | Self::Bool(_) | Self::ErrorLit(_) => self.clone(),
+            Self::Ref { sheet, at } => Self::Ref {
+                sheet: span(sheet),
+                at: *at,
+            },
+            Self::Range { sheet, start, end } => Self::Range {
+                sheet: span(sheet),
+                start: *start,
+                end: *end,
+            },
+            Self::Unary(op, inner) => Self::Unary(*op, Box::new(inner.mapped_across(f))),
+            Self::Binary(op, lhs, rhs) => Self::Binary(
+                *op,
+                Box::new(lhs.mapped_across(f)),
+                Box::new(rhs.mapped_across(f)),
+            ),
+            Self::Call { name, args } => Self::Call {
+                name: name.clone(),
+                args: args.iter().map(|a| a.mapped_across(f)).collect(),
+            },
+        }
+    }
+
     fn renamed(&self, old: &str, new: &str, changed: &mut bool) -> Self {
         match self {
             Self::Number(_) | Self::Text(_) | Self::Bool(_) | Self::ErrorLit(_) => self.clone(),
@@ -207,6 +237,19 @@ fn targets_moved(sheet: Option<&SheetSpan>, host: MoveHost) -> bool {
         Some(SheetSpan::One(s)) => same_name(&s.name, host.moved_sheet),
         Some(SheetSpan::Across(a, b)) => {
             same_name(&a.name, host.moved_sheet) || same_name(&b.name, host.moved_sheet)
+        }
+    }
+}
+
+fn mapped_span(
+    span: &SheetSpan,
+    f: &dyn Fn(&SheetRef, &SheetRef) -> (SheetRef, SheetRef),
+) -> SheetSpan {
+    match span {
+        SheetSpan::One(_) => span.clone(),
+        SheetSpan::Across(a, b) => {
+            let (first, last) = f(a, b);
+            SheetSpan::Across(first, last)
         }
     }
 }

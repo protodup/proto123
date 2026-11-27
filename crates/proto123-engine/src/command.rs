@@ -2,6 +2,7 @@
 //! `Command` carries its parameters into `Session::dispatch`.
 
 use crate::io::IoError;
+use crate::sheets::SheetHit;
 use proto123_coord::CellAddr;
 use proto123_theme::{GlyphSet, ThemeId};
 
@@ -32,6 +33,12 @@ pub enum CommandId {
     FileNewWorkbook,
     FileSave,
     FileOpen,
+    SheetAdd,
+    SheetNext,
+    SheetPrevious,
+    SheetSelect,
+    SheetRename,
+    SheetHover,
     ViewCycleTheme,
     MenuOpen,
     MenuOpenAt,
@@ -184,6 +191,36 @@ pub const REGISTRY: &[CommandSpec] = &[
     CommandSpec {
         id: CommandId::FileOpen,
         name: "file.open",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::SheetAdd,
+        name: "sheet.add",
+        undoable: true,
+    },
+    CommandSpec {
+        id: CommandId::SheetNext,
+        name: "sheet.next",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::SheetPrevious,
+        name: "sheet.previous",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::SheetSelect,
+        name: "sheet.select",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::SheetRename,
+        name: "sheet.rename",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::SheetHover,
+        name: "sheet.hover",
         undoable: false,
     },
     CommandSpec {
@@ -391,6 +428,13 @@ pub enum Command {
     FileNewWorkbook,
     FileSave,
     FileOpen,
+    SheetAdd,
+    SheetNext,
+    SheetPrevious,
+    /// Switches to the sheet at this tab-order index (a tab or a scroll marker was clicked).
+    SheetSelect(usize),
+    SheetRename,
+    SheetHover(Option<SheetHit>),
     ViewCycleTheme,
     MenuOpen,
     MenuOpenAt(usize),
@@ -469,6 +513,12 @@ impl Command {
             Self::FileNewWorkbook => CommandId::FileNewWorkbook,
             Self::FileSave => CommandId::FileSave,
             Self::FileOpen => CommandId::FileOpen,
+            Self::SheetAdd => CommandId::SheetAdd,
+            Self::SheetNext => CommandId::SheetNext,
+            Self::SheetPrevious => CommandId::SheetPrevious,
+            Self::SheetSelect(_) => CommandId::SheetSelect,
+            Self::SheetRename => CommandId::SheetRename,
+            Self::SheetHover(_) => CommandId::SheetHover,
             Self::ViewCycleTheme => CommandId::ViewCycleTheme,
             Self::MenuOpen => CommandId::MenuOpen,
             Self::MenuOpenAt(_) => CommandId::MenuOpenAt,

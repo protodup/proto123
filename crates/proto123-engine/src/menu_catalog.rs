@@ -75,6 +75,33 @@ const RANGE_ITEMS: &[MenuNode] = &[
     },
 ];
 
+const WORKSHEET_ITEMS: &[MenuNode] = &[
+    MenuNode {
+        label: StringKey::MenuWorksheetAdd,
+        desc: StringKey::MenuWorksheetAddDesc,
+        trigger: 'A',
+        kind: MenuKind::Leaf(CommandId::SheetAdd),
+    },
+    MenuNode {
+        label: StringKey::MenuWorksheetRename,
+        desc: StringKey::MenuWorksheetRenameDesc,
+        trigger: 'R',
+        kind: MenuKind::Leaf(CommandId::SheetRename),
+    },
+    MenuNode {
+        label: StringKey::MenuWorksheetNext,
+        desc: StringKey::MenuWorksheetNextDesc,
+        trigger: 'N',
+        kind: MenuKind::Leaf(CommandId::SheetNext),
+    },
+    MenuNode {
+        label: StringKey::MenuWorksheetPrevious,
+        desc: StringKey::MenuWorksheetPreviousDesc,
+        trigger: 'P',
+        kind: MenuKind::Leaf(CommandId::SheetPrevious),
+    },
+];
+
 const VIEW_ITEMS: &[MenuNode] = &[MenuNode {
     label: StringKey::MenuViewTheme,
     desc: StringKey::MenuViewThemeDesc,
@@ -82,7 +109,7 @@ const VIEW_ITEMS: &[MenuNode] = &[MenuNode {
     kind: MenuKind::Leaf(CommandId::ViewCycleTheme),
 }];
 
-/// Exact Spec 001 menu tree (FR-026).
+/// The menu tree: File, Edit, Range, Worksheet, View (Spec 002 contracts/commands.md).
 pub const CATALOG: &[MenuNode] = &[
     MenuNode {
         label: StringKey::MenuFile,
@@ -101,6 +128,12 @@ pub const CATALOG: &[MenuNode] = &[
         desc: StringKey::MenuRangeDesc,
         trigger: 'R',
         kind: MenuKind::Branch(RANGE_ITEMS),
+    },
+    MenuNode {
+        label: StringKey::MenuWorksheet,
+        desc: StringKey::MenuWorksheetDesc,
+        trigger: 'W',
+        kind: MenuKind::Branch(WORKSHEET_ITEMS),
     },
     MenuNode {
         label: StringKey::MenuView,

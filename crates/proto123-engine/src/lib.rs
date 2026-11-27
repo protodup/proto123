@@ -4,10 +4,10 @@
 mod announce;
 mod command;
 pub mod document;
-mod file_cmds;
-pub mod files;
 mod edit;
 mod entry;
+mod file_cmds;
+pub mod files;
 mod history;
 pub mod io;
 pub mod menu;
@@ -33,5 +33,5 @@ pub use session::{
     DETAIL_MAX_CHARS, EditState, HostKind, Mode, Outcome, Redraw, Session, Status, StatusArgs,
     StatusKind, Viewport,
 };
-pub use sheets::SheetView;
+pub use sheets::{SheetHit, SheetView};
 pub use strings::{StringKey, fill, text};
