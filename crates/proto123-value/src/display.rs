@@ -1,5 +1,10 @@
-//! FR-006 number display. All rounding is done on the decimal digit string,
+//! FR-006 number display and FR-034 typed-number display. All rounding is done on the decimal digit string,
 //! half away from zero, so `0.1+0.2` shows `0.3` and never `0.30000000000000004`.
+
+use crate::{
+    NumKind, TypedNumber, format_clock_time, format_iso_date, format_iso_datetime,
+    format_short_date,
+};
 
 /// Significant digits of `|n|` rounded to 15 places: `digits` has no trailing zeros and
 /// `|n| ≈ d.ddd × 10^exp`. `n` must be finite and nonzero.
@@ -171,4 +176,74 @@ pub fn format_general(n: f64, width: usize) -> String {
 
     // Step 4: nothing fits.
     "#".repeat(width)
+}
+
+/// `text` when it fits in `width` characters, otherwise `#` fill (FR-006).
+fn fit(text: String, width: usize) -> String {
+    if text.chars().count() <= width {
+        text
+    } else {
+        "#".repeat(width)
+    }
+}
+
+/// `n` in fixed notation with exactly two decimals, rounded half away from zero.
+fn fixed_2dp(n: f64) -> String {
+    if n == 0.0 {
+        return "0.00".to_owned();
+    }
+    let sign = if n < 0.0 { "-" } else { "" };
+    let (digits, exp) = sig15(n);
+    let (rounded, rounded_exp) = round_sig(&digits, exp, exp + 3);
+    if rounded.is_empty() {
+        return "0.00".to_owned();
+    }
+    let body = fixed_text(&rounded, rounded_exp);
+    let (int_part, frac_part) = body.split_once('.').unwrap_or((body.as_str(), ""));
+    format!("{sign}{int_part}.{frac_part:0<2}")
+}
+
+impl TypedNumber {
+    /// Grid text at `width` characters (FR-034): dates as `26-Nov-26`, times as `HH:MM:SS`,
+    /// percentages as the general format with `%`, currency in two decimals.
+    pub fn grid_text(&self, width: usize) -> String {
+        let value = self.value();
+        let text = match self.kind() {
+            NumKind::Date | NumKind::DateTime => format_short_date(value),
+            NumKind::Time => Some(format_clock_time(value)),
+            NumKind::Percent => Some(format!(
+                "{}%",
+                format_general(value * 100.0, width.saturating_sub(1))
+            )),
+            NumKind::Currency(_) => Some(fixed_2dp(value)),
+        };
+        match text {
+            Some(text) => fit(text, width),
+            None => "#".repeat(width),
+        }
+    }
+
+    /// Formula-bar text (FR-034): ISO 8601 for dates, `HH:MM:SS` for times, and the
+    /// underlying number otherwise.
+    pub fn formula_text(&self) -> String {
+        let value = self.value();
+        let text = match self.kind() {
+            NumKind::Date => format_iso_date(value),
+            NumKind::DateTime => format_iso_datetime(value),
+            NumKind::Time => Some(format_clock_time(value)),
+            NumKind::Percent | NumKind::Currency(_) => None,
+        };
+        text.unwrap_or_else(|| format_full(value))
+    }
+
+    /// Control-line format tag (FR-034): `(D)`, `(T)`, `(P)`, `(C)`, or `(C EUR)`.
+    pub fn tag(&self) -> String {
+        match self.kind() {
+            NumKind::Date | NumKind::DateTime => "(D)".to_owned(),
+            NumKind::Time => "(T)".to_owned(),
+            NumKind::Percent => "(P)".to_owned(),
+            NumKind::Currency(None) => "(C)".to_owned(),
+            NumKind::Currency(Some(code)) => format!("(C {})", code.as_str()),
+        }
+    }
 }

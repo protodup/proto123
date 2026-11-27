@@ -58,6 +58,7 @@ fn scalar(v: Value) -> Result<f64, ErrorKind> {
     match v {
         Value::Empty => Ok(0.0),
         Value::Number(n) => Ok(n),
+        Value::Typed(t) => Ok(t.value()),
         Value::Bool(b) => Ok(if b { 1.0 } else { 0.0 }),
         Value::Text(_) => Err(ErrorKind::Value),
         Value::Error(e) => Err(e),
@@ -152,6 +153,7 @@ fn call(name: &str, args: &[Expr], src: &dyn CellSource) -> Value {
                 let range = CellRange::new(a.addr, b.addr);
                 src.for_each_in_range(range, &mut |_, v| match v {
                     Value::Number(n) => acc.push(*n),
+                    Value::Typed(t) => acc.push(t.value()),
                     Value::Error(e) => acc.note_error(*e),
                     // Text, Bool, and Empty cells inside a range are skipped.
                     _ => {}
@@ -159,6 +161,7 @@ fn call(name: &str, args: &[Expr], src: &dyn CellSource) -> Value {
             }
             other => match eval(other, src) {
                 Value::Number(n) => acc.push(n),
+                Value::Typed(t) => acc.push(t.value()),
                 Value::Bool(b) => acc.push(if b { 1.0 } else { 0.0 }),
                 Value::Empty => {}
                 Value::Error(e) => acc.note_error(e),

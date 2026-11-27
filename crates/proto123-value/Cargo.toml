@@ -9,4 +9,5 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+chrono = { workspace = true }
 proto123-coord = { path = "../proto123-coord" }

@@ -10,6 +10,7 @@ fn format_value_full(v: &Value) -> String {
     match v {
         Value::Empty => String::new(),
         Value::Number(n) => format_full(*n),
+        Value::Typed(t) => t.formula_text(),
         Value::Text(s) => s.clone(),
         Value::Bool(true) => "TRUE".to_owned(),
         Value::Bool(false) => "FALSE".to_owned(),
