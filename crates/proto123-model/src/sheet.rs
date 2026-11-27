@@ -89,19 +89,3 @@ impl Sheet {
         }
     }
 }
-
-/// A workbook holds exactly one sheet in this slice.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Workbook {
-    pub sheet: Sheet,
-}
-
-impl Workbook {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.sheet.is_empty()
-    }
-}

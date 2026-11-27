@@ -11,6 +11,7 @@ use proto123_formula::{CellSource, evaluate};
 use proto123_model::{CellContent, Sheet, Workbook};
 use proto123_value::{ErrorKind, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::LazyLock;
 
 /// What one `apply` evaluated and what changed on screen.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -32,9 +33,13 @@ pub struct CalcBook {
 /// Reads the sheet for the evaluator without copying it.
 struct BookSource<'a>(&'a Sheet);
 
-/// The one sheet of the book until multi-sheet workbooks land (Spec 002 T026); every formula
-/// evaluates on it.
+/// The one sheet of the book until multi-sheet calc lands (Spec 002 T029); every formula
+/// evaluates on it. `Workbook::new` always creates this sheet first.
 const ONLY_SHEET: SheetId = SheetId(0);
+
+/// Returned by `cells()` if the book's sheet is ever missing. Never reached while `CalcBook`
+/// keeps `ONLY_SHEET`; it keeps the accessor total without a panic.
+static EMPTY_SHEET: LazyLock<Sheet> = LazyLock::new(Sheet::new);
 
 impl CellSource for BookSource<'_> {
     // The single-sheet book has no sheet names yet, so a sheet-qualified reference is `#REF!`.
@@ -72,7 +77,25 @@ impl CalcBook {
     }
 
     pub fn sheet(&self) -> &Sheet {
-        &self.workbook.sheet
+        self.cells()
+    }
+
+    fn cells(&self) -> &Sheet {
+        self.workbook
+            .sheet(ONLY_SHEET)
+            .map_or(&EMPTY_SHEET, |s| &s.cells)
+    }
+
+    fn set_cell(&mut self, addr: CellAddr, content: Option<CellContent>) {
+        if let Some(ws) = self.workbook.sheet_mut(ONLY_SHEET) {
+            ws.cells.set_content(addr, content);
+        }
+    }
+
+    fn set_cached(&mut self, addr: CellAddr, value: Value) {
+        if let Some(ws) = self.workbook.sheet_mut(ONLY_SHEET) {
+            ws.cells.set_value(addr, value);
+        }
     }
 
     pub fn graph(&self) -> &DependencyGraph {
@@ -80,11 +103,11 @@ impl CalcBook {
     }
 
     pub fn value(&self, addr: CellAddr) -> Value {
-        self.workbook.sheet.value(addr)
+        self.cells().value(addr)
     }
 
     pub fn content(&self, addr: CellAddr) -> Option<&CellContent> {
-        self.workbook.sheet.cell(addr).map(|c| &c.content)
+        self.cells().cell(addr).map(|c| &c.content)
     }
 
     /// Applies content changes (`None` erases), updates the graph, and recalculates every
@@ -103,7 +126,7 @@ impl CalcBook {
                 _ => None,
             };
             self.graph.set_formula(*addr, formula);
-            self.workbook.sheet.set_content(*addr, content.clone());
+            self.set_cell(*addr, content.clone());
         }
 
         let (dirty, successors) = self.collect_dirty(&changed);
@@ -118,8 +141,8 @@ impl CalcBook {
                 .unwrap_or_else(|| self.value(*addr));
             let after = match self.content(*addr) {
                 Some(CellContent::Formula(f)) => {
-                    let v = evaluate(&f.expr, ONLY_SHEET, &BookSource(&self.workbook.sheet));
-                    self.workbook.sheet.set_value(*addr, v.clone());
+                    let v = evaluate(&f.expr, ONLY_SHEET, &BookSource(self.cells()));
+                    self.set_cached(*addr, v.clone());
                     report.evaluated.push(*addr);
                     v
                 }
@@ -146,7 +169,7 @@ impl CalcBook {
                 .cloned()
                 .unwrap_or_else(|| self.value(addr));
             let circ = Value::Error(ErrorKind::Circ);
-            self.workbook.sheet.set_value(addr, circ.clone());
+            self.set_cached(addr, circ.clone());
             report.evaluated.push(addr);
             if before != circ {
                 report.changed_display.push(addr);

@@ -75,7 +75,17 @@ pub(crate) fn build_announcement(session: &Session) -> String {
                     .replace("{value}", &val)
                     .replace("{mode}", mode_str)
             }
-            Some(CellContent::Number(_)) => {
+            Some(CellContent::Protected(p)) => {
+                let val = format_value_full(&session.calc().value(session.active()));
+                text(StringKey::AnnounceCellFormula)
+                    .replace("{addr}", &addr)
+                    .replace("{formula}", &p.formula_bar_text())
+                    .replace("{value}", &val)
+                    .replace("{mode}", mode_str)
+            }
+            Some(
+                CellContent::Number(_) | CellContent::Bool(_) | CellContent::Typed(_),
+            ) => {
                 let val = format_value_full(&session.calc().value(session.active()));
                 text(StringKey::AnnounceCellValue)
                     .replace("{addr}", &addr)

@@ -1,5 +1,5 @@
-use proto123_formula::Formula;
-use proto123_value::{Value, format_full};
+use proto123_formula::{Formula, ProtectedFormula};
+use proto123_value::{TypedNumber, Value, format_full};
 
 /// Horizontal alignment of a label. Numbers are always right-aligned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,12 +15,17 @@ pub enum CellContent {
     /// Always finite; the engine rejects non-finite entries before they reach here.
     Number(f64),
     /// `prefix` is the alignment prefix the user typed (`'`, `"`, `^`), kept for the formula bar.
+    /// `text` is at most `MAX_TEXT` code points and may contain `\n` and `\t`.
     Label {
         text: String,
         align: Alignment,
         prefix: Option<char>,
     },
     Formula(Formula),
+    Bool(bool),
+    Typed(TypedNumber),
+    /// A formula the language cannot represent, kept as its original text (FR-054).
+    Protected(ProtectedFormula),
 }
 
 impl CellContent {
@@ -29,7 +34,9 @@ impl CellContent {
         match self {
             Self::Number(n) => Some(Value::Number(*n)),
             Self::Label { text, .. } => Some(Value::Text(text.clone())),
-            Self::Formula(_) => None,
+            Self::Bool(b) => Some(Value::Bool(*b)),
+            Self::Typed(t) => Some(Value::Typed(*t)),
+            Self::Formula(_) | Self::Protected(_) => None,
         }
     }
 
@@ -42,6 +49,34 @@ impl CellContent {
                 None => text.clone(),
             },
             Self::Formula(f) => f.canonical.clone(),
+            Self::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
+            Self::Typed(t) => t.formula_text(),
+            Self::Protected(p) => p.formula_bar_text(),
+        }
+    }
+
+    /// Equality for round-trip checks (research R16, R17). Labels compare by text and
+    /// alignment, so the typed prefix does not matter. Numbers compare bit-for-bit, so `-0`
+    /// and `0` differ. Everything else compares by value.
+    pub fn same_content(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Number(a), Self::Number(b)) => a.to_bits() == b.to_bits(),
+            (
+                Self::Label {
+                    text: ta,
+                    align: aa,
+                    ..
+                },
+                Self::Label {
+                    text: tb,
+                    align: ab,
+                    ..
+                },
+            ) => ta == tb && aa == ab,
+            (Self::Typed(a), Self::Typed(b)) => {
+                a.kind() == b.kind() && a.value().to_bits() == b.value().to_bits()
+            }
+            (a, b) => a == b,
         }
     }
 }
