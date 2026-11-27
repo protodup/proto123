@@ -12,9 +12,12 @@ pub fn run(effect: Effect) -> Option<Command> {
         // with a failure clears the pending operation and shows the error, so nothing is faked.
         Effect::PickFile { token, .. }
         | Effect::ReadFile { token, .. }
+        | Effect::WriteFile { token, .. }
         | Effect::Fetch { token, .. } => Some(Command::IoFailed {
             token,
             error: IoError::Io,
         }),
+        // The core queues a download only for the web host, so the terminal never receives one.
+        Effect::Download { .. } => None,
     }
 }

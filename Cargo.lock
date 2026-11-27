@@ -722,11 +722,14 @@ dependencies = [
 name = "proto123-engine"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "proto123-calc",
  "proto123-coord",
  "proto123-formula",
  "proto123-model",
+ "proto123-ods",
  "proto123-ops",
+ "proto123-package",
  "proto123-theme",
  "proto123-tui",
  "proto123-value",
@@ -754,10 +757,12 @@ dependencies = [
 name = "proto123-ods"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "proto123-coord",
  "proto123-formula",
  "proto123-model",
  "proto123-package",
+ "proto123-testkit",
  "proto123-value",
 ]
 
@@ -802,9 +807,11 @@ version = "0.1.0"
 dependencies = [
  "proto123-coord",
  "proto123-engine",
+ "proto123-package",
  "proto123-theme",
  "proto123-tui",
  "proto123-value",
+ "quick-xml",
  "ratatui",
 ]
 

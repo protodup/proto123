@@ -3,6 +3,7 @@
 //! carrying the token of the effect they answer. A result whose token is not the pending one
 //! changes nothing.
 
+use crate::files::{self, ODS_MIME};
 use crate::session::{Session, Status, StatusArgs, StatusKind};
 use crate::strings::StringKey;
 
@@ -76,7 +77,12 @@ impl IoError {
 pub enum PendingKind {
     Fetch { cancellable: bool },
     ReadFile,
-    WriteFile { path: String, overwrite: bool },
+    /// `revision` is the document revision the bytes were built from (FR-015).
+    WriteFile {
+        path: String,
+        overwrite: bool,
+        revision: u64,
+    },
     Push,
 }
 
@@ -108,6 +114,17 @@ pub enum Intent {
     CancelFetch {
         token: u64,
     },
+    /// Built into bytes when the queue drains, so the bytes match the document at that moment.
+    WriteFile {
+        token: u64,
+        path: String,
+        overwrite: bool,
+        source: Option<String>,
+    },
+    /// A web save: the bytes are handed to the browser as a download (FR-015).
+    Download {
+        name: String,
+    },
     UnsavedChanged(bool),
 }
 
@@ -133,42 +150,71 @@ pub enum Effect {
     CancelFetch {
         token: u64,
     },
+    /// A write's bytes: the whole `.ods` package of the current workbook at `now`.
+    WriteFile {
+        token: u64,
+        path: String,
+        bytes: Vec<u8>,
+        overwrite: bool,
+        source: Option<String>,
+    },
+    Download {
+        name: String,
+        bytes: Vec<u8>,
+        mime: String,
+    },
     UnsavedChanged(bool),
 }
 
-impl Effect {
-    fn from_intent(intent: Intent) -> Self {
+impl Session {
+    /// Drains the queued intents as effects, in queue order. Byte-bearing effects are built now,
+    /// stamped with `now` (contracts/host-io.md §1).
+    pub fn take_effects(&mut self, now: UtcMillis) -> Vec<Effect> {
+        let intents = std::mem::take(&mut self.intents);
+        intents
+            .into_iter()
+            .map(|intent| self.effect_of(intent, now))
+            .collect()
+    }
+
+    fn effect_of(&self, intent: Intent, now: UtcMillis) -> Effect {
         match intent {
-            Intent::PickFile { token } => Self::PickFile {
+            Intent::PickFile { token } => Effect::PickFile {
                 token,
                 accept: PICKER_ACCEPT,
                 max_bytes: MAX_INPUT_BYTES,
             },
-            Intent::ReadFile { token, path } => Self::ReadFile {
+            Intent::ReadFile { token, path } => Effect::ReadFile {
                 token,
                 path,
                 max_bytes: MAX_INPUT_BYTES,
             },
-            Intent::Fetch { token, url, mode } => Self::Fetch {
+            Intent::Fetch { token, url, mode } => Effect::Fetch {
                 token,
                 url,
                 mode,
                 max_bytes: MAX_INPUT_BYTES,
             },
-            Intent::CancelFetch { token } => Self::CancelFetch { token },
-            Intent::UnsavedChanged(unsaved) => Self::UnsavedChanged(unsaved),
+            Intent::CancelFetch { token } => Effect::CancelFetch { token },
+            Intent::WriteFile {
+                token,
+                path,
+                overwrite,
+                source,
+            } => Effect::WriteFile {
+                token,
+                path,
+                bytes: files::encode(self.calc().workbook(), now),
+                overwrite,
+                source,
+            },
+            Intent::Download { name } => Effect::Download {
+                name,
+                bytes: files::encode(self.calc().workbook(), now),
+                mime: ODS_MIME.to_owned(),
+            },
+            Intent::UnsavedChanged(unsaved) => Effect::UnsavedChanged(unsaved),
         }
-    }
-}
-
-impl Session {
-    /// Drains the queued intents as effects, in queue order. Byte-bearing effects (write,
-    /// download, push) will be built from the document at `now`; none is queued yet.
-    pub fn take_effects(&mut self, _now: UtcMillis) -> Vec<Effect> {
-        std::mem::take(&mut self.intents)
-            .into_iter()
-            .map(Effect::from_intent)
-            .collect()
     }
 
     /// Queues an intent for the host.
@@ -209,7 +255,7 @@ impl Session {
     }
 
     /// Clears the pending operation if `token` is its token.
-    fn take_pending(&mut self, token: u64) -> bool {
+    pub(crate) fn take_pending(&mut self, token: u64) -> bool {
         if self.pending.as_ref().is_some_and(|p| p.token == token) {
             self.pending = None;
             true
@@ -225,6 +271,13 @@ impl Session {
     }
 
     pub(crate) fn io_failed(&mut self, token: u64, error: IoError) {
+        if error == IoError::Exists
+            && let Some(path) = self.take_write_target(token)
+        {
+            // The target exists and the write did not allow overwriting: ask first (FR-017).
+            self.ask_overwrite(path);
+            return;
+        }
         if !self.take_pending(token) || error == IoError::Cancelled {
             return;
         }

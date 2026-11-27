@@ -197,6 +197,15 @@ fn parse_range_or_cell(text: &str) -> Option<CellRange> {
 
 impl Session {
     pub(crate) fn file_new_workbook(&mut self) -> bool {
+        if self.pending().is_some() {
+            self.set_status(Status {
+                key: StringKey::StatusIoBusy,
+                args: StatusArgs::default(),
+                hint: None,
+                kind: StatusKind::Error,
+            });
+            return false;
+        }
         if !self.document().unsaved {
             self.reset_workbook();
             return false;
@@ -245,7 +254,7 @@ impl Session {
     }
 
     /// Reports an action that is declared but not built yet. The dialog closes; nothing changes.
-    fn action_not_available(&mut self) -> bool {
+    pub(crate) fn action_not_available(&mut self) -> bool {
         self.set_prompt(None);
         self.set_mode(Mode::Ready);
         self.set_status(Status {
@@ -263,6 +272,14 @@ impl Session {
             ConfirmKind::Discard(Continuation::New) => {
                 self.reset_workbook();
                 true
+            }
+            ConfirmKind::Discard(Continuation::Open) => {
+                self.start_open();
+                false
+            }
+            ConfirmKind::Overwrite { path } => {
+                self.overwrite_confirmed(path);
+                false
             }
             _ => self.action_not_available(),
         }
@@ -496,7 +513,7 @@ impl Session {
                     false
                 }
             }
-            Prompt::Text { .. } => self.action_not_available(),
+            Prompt::Text { kind, text, .. } => self.submit_text(kind, &text),
             Prompt::RangeSource { kind, text, .. } => {
                 let Some(src) = parse_range_or_cell(&text) else {
                     self.set_status(Status {

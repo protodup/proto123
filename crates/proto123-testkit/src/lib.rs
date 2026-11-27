@@ -2,6 +2,7 @@
 //! `InputMapper` and `Session::dispatch` (the same path both apps use), and the scenario suite.
 
 pub mod fake_host;
+pub mod odf;
 pub mod scenarios;
 
 use crate::fake_host::FakeHost;

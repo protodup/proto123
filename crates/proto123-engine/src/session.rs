@@ -367,6 +367,8 @@ impl Session {
             Command::EditUndo => cells_changed = self.undo(),
             Command::EditRedo => cells_changed = self.redo(),
             Command::FileNewWorkbook => cells_changed = self.file_new_workbook(),
+            Command::FileSave => self.file_save(),
+            Command::FileOpen => self.file_open(),
             Command::ViewCycleTheme => {
                 self.cycle_theme();
                 full = true;
@@ -386,9 +388,19 @@ impl Session {
             Command::PromptSubmit => cells_changed = self.prompt_submit(),
             Command::PromptCancel => self.prompt_cancel(),
             Command::PromptFocus(btn) => self.prompt_focus(btn),
-            Command::IoLoaded { token, .. } | Command::IoWritten { token, .. } => {
-                self.io_succeeded(token)
+            Command::IoLoaded {
+                token,
+                name,
+                bytes,
+                resolved,
+            } => {
+                full = true;
+                self.io_loaded(token, name, bytes, resolved);
             }
+            Command::IoWritten {
+                token,
+                resolved_path,
+            } => self.io_written(token, resolved_path),
             Command::IoPushed { token, result } => self.io_pushed(token, result),
             Command::IoFailed { token, error } => self.io_failed(token, error),
             Command::IoPickerCancelled { token } => self.picker_cancelled(token),

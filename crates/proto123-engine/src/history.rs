@@ -8,6 +8,9 @@ impl Session {
     /// Plans and applies `op`, pushing a non-empty delta onto the undo stack.
     /// Returns true when the visible sheet changed.
     pub(crate) fn apply_op(&mut self, op: Op) -> bool {
+        if self.blocks_mutation() {
+            return false;
+        }
         let delta = op.plan(self.calc(), self.active_sheet());
         if delta.is_empty() {
             return false;
@@ -28,7 +31,7 @@ impl Session {
     }
 
     pub(crate) fn undo(&mut self) -> bool {
-        if self.mode() != crate::session::Mode::Ready {
+        if self.mode() != crate::session::Mode::Ready || self.blocks_mutation() {
             return false;
         }
         let Some(delta) = self.undo_mut().undo() else {
@@ -46,7 +49,7 @@ impl Session {
     }
 
     pub(crate) fn redo(&mut self) -> bool {
-        if self.mode() != crate::session::Mode::Ready {
+        if self.mode() != crate::session::Mode::Ready || self.blocks_mutation() {
             return false;
         }
         let Some(delta) = self.undo_mut().redo() else {

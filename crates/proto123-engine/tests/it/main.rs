@@ -9,6 +9,8 @@ mod document;
 #[cfg(test)]
 mod entry;
 #[cfg(test)]
+mod files;
+#[cfg(test)]
 mod io;
 #[cfg(test)]
 mod menu;

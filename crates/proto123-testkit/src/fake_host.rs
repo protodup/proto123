@@ -90,6 +90,25 @@ impl FakeHost {
                 Some(Response::Status(status)) => failed(*token, IoError::Http { status: *status }),
                 None => failed(*token, IoError::Network),
             }),
+            Effect::WriteFile {
+                token,
+                path,
+                bytes,
+                overwrite,
+                source,
+            } => {
+                let target_is_source = source.as_deref() == Some(path.as_str());
+                if self.files.contains_key(path) && !overwrite && !target_is_source {
+                    return Some(failed(*token, IoError::Exists));
+                }
+                self.files.insert(path.clone(), bytes.clone());
+                Some(Command::IoWritten {
+                    token: *token,
+                    resolved_path: path.clone(),
+                })
+            }
+            // The web host saves downloads; the fake only records them.
+            Effect::Download { .. } => None,
             // The fake answers fetches at once, so there is never one to cancel.
             Effect::CancelFetch { .. } | Effect::UnsavedChanged(_) => None,
         }

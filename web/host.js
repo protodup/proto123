@@ -7,6 +7,18 @@ const live = document.getElementById("live");
 // effect with no handler fails loudly rather than being dropped.
 const handlers = {};
 
+// Save as a download: the browser receives the package and saves it under the suggested name
+// (FR-015). The hidden anchor is part of the page; the object URL is released after the click.
+const downloadLink = document.getElementById("download");
+handlers.download = (effect) => {
+  const url = URL.createObjectURL(new Blob([effect.bytes()], { type: effect.mime() }));
+  const link = downloadLink;
+  link.href = url;
+  link.download = effect.name();
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+};
+
 function runEffect(effect) {
   const kind = effect.kind();
   const handler = handlers[kind];

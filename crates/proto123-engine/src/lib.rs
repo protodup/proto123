@@ -4,6 +4,8 @@
 mod announce;
 mod command;
 pub mod document;
+mod file_cmds;
+pub mod files;
 mod edit;
 mod entry;
 mod history;

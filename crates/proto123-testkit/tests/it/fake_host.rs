@@ -113,7 +113,11 @@ fn an_empty_picker_queue_cancels_and_a_chosen_file_is_loaded() {
     s.queue(Intent::PickFile { token });
     host.run(&mut s);
     assert!(s.pending().is_none());
-    assert!(s.status().is_none());
+    // Two bytes are not an .ods package: the load is refused and says so (FR-021).
+    assert_eq!(
+        s.status().map(|st| st.key),
+        Some(proto123_engine::StringKey::StatusLoadDamaged)
+    );
 }
 
 #[test]

@@ -30,6 +30,8 @@ pub enum CommandId {
     EditUndo,
     EditRedo,
     FileNewWorkbook,
+    FileSave,
+    FileOpen,
     ViewCycleTheme,
     MenuOpen,
     MenuOpenAt,
@@ -172,6 +174,16 @@ pub const REGISTRY: &[CommandSpec] = &[
     CommandSpec {
         id: CommandId::FileNewWorkbook,
         name: "file.newWorkbook",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::FileSave,
+        name: "file.save",
+        undoable: false,
+    },
+    CommandSpec {
+        id: CommandId::FileOpen,
+        name: "file.open",
         undoable: false,
     },
     CommandSpec {
@@ -377,6 +389,8 @@ pub enum Command {
     EditUndo,
     EditRedo,
     FileNewWorkbook,
+    FileSave,
+    FileOpen,
     ViewCycleTheme,
     MenuOpen,
     MenuOpenAt(usize),
@@ -453,6 +467,8 @@ impl Command {
             Self::EditUndo => CommandId::EditUndo,
             Self::EditRedo => CommandId::EditRedo,
             Self::FileNewWorkbook => CommandId::FileNewWorkbook,
+            Self::FileSave => CommandId::FileSave,
+            Self::FileOpen => CommandId::FileOpen,
             Self::ViewCycleTheme => CommandId::ViewCycleTheme,
             Self::MenuOpen => CommandId::MenuOpen,
             Self::MenuOpenAt(_) => CommandId::MenuOpenAt,

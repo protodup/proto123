@@ -14,3 +14,7 @@ proto123-formula = { path = "../proto123-formula" }
 proto123-model = { path = "../proto123-model" }
 proto123-value = { path = "../proto123-value" }
 proto123-coord = { path = "../proto123-coord" }
+chrono = { workspace = true }
+
+[dev-dependencies]
+proto123-testkit = { path = "../proto123-testkit" }

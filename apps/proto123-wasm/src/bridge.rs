@@ -141,6 +141,8 @@ impl WebEffect {
             Effect::ReadFile { .. } => "readFile",
             Effect::Fetch { .. } => "fetch",
             Effect::CancelFetch { .. } => "cancelFetch",
+            Effect::WriteFile { .. } => "writeFile",
+            Effect::Download { .. } => "download",
             Effect::UnsavedChanged(_) => "unsaved",
         }
         .to_owned()
@@ -151,8 +153,9 @@ impl WebEffect {
             Effect::PickFile { token, .. }
             | Effect::ReadFile { token, .. }
             | Effect::Fetch { token, .. }
-            | Effect::CancelFetch { token } => token as f64,
-            Effect::UnsavedChanged(_) => 0.0,
+            | Effect::CancelFetch { token }
+            | Effect::WriteFile { token, .. } => token as f64,
+            Effect::Download { .. } | Effect::UnsavedChanged(_) => 0.0,
         }
     }
 
@@ -160,6 +163,30 @@ impl WebEffect {
         match &self.inner {
             Effect::Fetch { url, .. } => Some(url.clone()),
             _ => None,
+        }
+    }
+
+    /// The suggested file name of a download.
+    pub fn name(&self) -> Option<String> {
+        match &self.inner {
+            Effect::Download { name, .. } => Some(name.clone()),
+            _ => None,
+        }
+    }
+
+    /// The media type of a download.
+    pub fn mime(&self) -> Option<String> {
+        match &self.inner {
+            Effect::Download { mime, .. } => Some(mime.clone()),
+            _ => None,
+        }
+    }
+
+    /// The bytes of a download; empty for every other kind.
+    pub fn bytes(&self) -> Vec<u8> {
+        match &self.inner {
+            Effect::Download { bytes, .. } => bytes.clone(),
+            _ => Vec::new(),
         }
     }
 
