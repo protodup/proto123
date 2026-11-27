@@ -44,7 +44,7 @@ fn slash_opens_menu_arrows_wrap_letters_activate_and_esc_steps_up() {
     let menu = s.menu().unwrap();
     assert_eq!(menu.path, Vec::<usize>::new());
     assert_eq!(menu.highlighted, 0);
-    assert_eq!(menu.second_line_text(CATALOG), "New");
+    assert_eq!(menu.second_line_text(CATALOG), "New  Open  Save");
 
     // Left wraps around to View (index 3), Right wraps back to File (index 0).
     send_key(&mut s, &mut mapper, Key::Left);

@@ -19,6 +19,36 @@ handlers.download = (effect) => {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
+// Open a file. The picker is clicked inside the same user event that queued the pick, so the
+// browser allows it. A chosen file over the core's limit is refused without being read (host-io
+// §2); otherwise its bytes go back to the core. Closing the picker reports cancellation.
+const picker = document.getElementById("picker");
+let pendingPick = null;
+handlers.pick = (effect) => {
+  pendingPick = { token: effect.token(), maxBytes: effect.max_bytes() };
+  picker.accept = effect.accept();
+  picker.value = "";
+  picker.click();
+};
+picker.addEventListener("change", async () => {
+  const chosen = pendingPick;
+  pendingPick = null;
+  const file = picker.files[0];
+  if (!chosen || !file) return;
+  const app = window.wasmBindings;
+  if (file.size > chosen.maxBytes) {
+    run(app.io_failed(chosen.token, "too_large", 0, Date.now()));
+    return;
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  run(app.io_loaded(chosen.token, file.name, bytes, Date.now()));
+});
+picker.addEventListener("cancel", () => {
+  const chosen = pendingPick;
+  pendingPick = null;
+  if (chosen) run(window.wasmBindings.io_picker_cancelled(chosen.token, Date.now()));
+});
+
 function runEffect(effect) {
   const kind = effect.kind();
   const handler = handlers[kind];

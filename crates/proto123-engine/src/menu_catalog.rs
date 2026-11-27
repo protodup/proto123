@@ -18,12 +18,26 @@ pub struct MenuNode {
     pub kind: MenuKind,
 }
 
-const FILE_ITEMS: &[MenuNode] = &[MenuNode {
-    label: StringKey::MenuFileNew,
-    desc: StringKey::MenuFileNewDesc,
-    trigger: 'N',
-    kind: MenuKind::Leaf(CommandId::FileNewWorkbook),
-}];
+const FILE_ITEMS: &[MenuNode] = &[
+    MenuNode {
+        label: StringKey::MenuFileNew,
+        desc: StringKey::MenuFileNewDesc,
+        trigger: 'N',
+        kind: MenuKind::Leaf(CommandId::FileNewWorkbook),
+    },
+    MenuNode {
+        label: StringKey::MenuFileOpen,
+        desc: StringKey::MenuFileOpenDesc,
+        trigger: 'O',
+        kind: MenuKind::Leaf(CommandId::FileOpen),
+    },
+    MenuNode {
+        label: StringKey::MenuFileSave,
+        desc: StringKey::MenuFileSaveDesc,
+        trigger: 'S',
+        kind: MenuKind::Leaf(CommandId::FileSave),
+    },
+];
 
 const EDIT_ITEMS: &[MenuNode] = &[
     MenuNode {

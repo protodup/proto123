@@ -22,6 +22,8 @@ pub struct FakeHost {
     pub clock: UtcMillis,
     /// Every effect executed, in execution order.
     pub recorded: Vec<Effect>,
+    /// When set, every write fails with `io` (a full disk or a read-only folder, say).
+    pub fail_writes: bool,
 }
 
 impl FakeHost {
@@ -32,6 +34,7 @@ impl FakeHost {
             picks: VecDeque::new(),
             clock,
             recorded: Vec::new(),
+            fail_writes: false,
         }
     }
 
@@ -97,6 +100,9 @@ impl FakeHost {
                 overwrite,
                 source,
             } => {
+                if self.fail_writes {
+                    return Some(failed(*token, IoError::Io));
+                }
                 let target_is_source = source.as_deref() == Some(path.as_str());
                 if self.files.contains_key(path) && !overwrite && !target_is_source {
                     return Some(failed(*token, IoError::Exists));
@@ -107,8 +113,12 @@ impl FakeHost {
                     resolved_path: path.clone(),
                 })
             }
-            // The web host saves downloads; the fake only records them.
-            Effect::Download { .. } => None,
+            // A download is what the browser keeps; the picker can choose it later, so the fake
+            // offers it to the next pick.
+            Effect::Download { name, bytes, .. } => {
+                self.picks.push_back(Some((name.clone(), bytes.clone())));
+                None
+            }
             // The fake answers fetches at once, so there is never one to cancel.
             Effect::CancelFetch { .. } | Effect::UnsavedChanged(_) => None,
         }

@@ -353,6 +353,12 @@ fn map_key(key: Key, mods: Mods, session: &Session) -> Vec<Command> {
             Key::Char('y' | 'Y') if mods.ctrl && !mods.alt && !mods.meta => {
                 vec![Command::EditRedo]
             }
+            Key::Char('s' | 'S') if mods.ctrl && !mods.alt && !mods.meta => {
+                vec![Command::FileSave]
+            }
+            Key::Char('o' | 'O') if mods.ctrl && !mods.alt && !mods.meta => {
+                vec![Command::FileOpen]
+            }
             Key::Char(c) if plain(mods) => vec![Command::CellBeginEntry(c)],
             Key::Left => step(-1, 0),
             Key::Right => step(1, 0),

@@ -31,7 +31,14 @@ fn shipped_catalog_passes_and_matches_contract_tree() {
     assert_eq!(
         tree,
         vec![
-            ("File", vec![("New", CommandId::FileNewWorkbook)]),
+            (
+                "File",
+                vec![
+                    ("New", CommandId::FileNewWorkbook),
+                    ("Open", CommandId::FileOpen),
+                    ("Save", CommandId::FileSave),
+                ],
+            ),
             (
                 "Edit",
                 vec![("Undo", CommandId::EditUndo), ("Redo", CommandId::EditRedo),],

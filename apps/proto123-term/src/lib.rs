@@ -2,6 +2,7 @@
 
 pub mod args;
 pub mod effects;
+pub mod fs;
 pub mod guard;
 pub mod translate;
 

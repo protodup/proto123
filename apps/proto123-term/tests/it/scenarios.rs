@@ -2,7 +2,9 @@ use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use proto123_term::translate::translate;
-use proto123_testkit::{TargetTranslate, check_target_with_theme, scenarios};
+use proto123_engine::HostKind;
+use proto123_testkit::scenarios::s002::us1;
+use proto123_testkit::{TargetTranslate, check_target_with_theme, scenarios, translate_script};
 use proto123_theme::CapabilityProfile;
 use proto123_tui::{Button, Key, Mods, Pos, RawEvent, RawKind};
 
@@ -148,4 +150,19 @@ fn keyboard_only_scenarios_complete_without_mouse_events() {
         );
         check_target_with_theme(&Native, &scenario, console).unwrap();
     }
+}
+
+/// T062: the shared US1 keys, through the terminal's own translation, save and reopen on the
+/// native host; the native-only overwrite and failed-save cases hold too.
+#[test]
+fn us1_save_and_reopen_through_terminal_keys() {
+    let events = translate_script(&Native, us1::SCRIPT).expect("terminal translation");
+    let round = us1::round_trip(&events, HostKind::Native).expect("round trip");
+    assert_eq!(round.reopened.cells, round.saved.cells, "reopened cells and values match");
+    assert_eq!(round.reopened.mode, proto123_engine::Mode::Ready);
+    assert_eq!(round.reopened.active, "A1", "a reopened file starts at A1 (FR-020)");
+    assert!(round.same_workbook, "reopened workbook has the same content");
+    assert!(round.costs_unchanged, "the second sheet is untouched");
+    us1::native_save_asks_before_overwriting(&events).expect("overwrite asks first");
+    us1::failed_save_keeps_the_state(&events).expect("failed save changes nothing");
 }

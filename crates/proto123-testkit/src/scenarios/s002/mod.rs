@@ -2,6 +2,8 @@
 //! and native hosts, both through `FakeHost`, and must end in the same state. Spec 002 declares no
 //! FR-051 difference that a shared scenario would expose, so no scenario gets a per-host expectation.
 
+pub mod us1;
+
 use crate::fake_host::FakeHost;
 use crate::{Scenario, Snapshot, core_kinds, replay_hosted, stamp};
 use proto123_engine::{HostKind, UtcMillis};

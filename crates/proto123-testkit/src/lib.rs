@@ -64,6 +64,8 @@ pub fn keys(script: &str) -> Result<Vec<RawKind>, String> {
                 "s-up" => (Key::Up, shift),
                 "s-down" => (Key::Down, shift),
                 "c-z" => (Key::Char('z'), ctrl),
+                "c-s" => (Key::Char('s'), ctrl),
+                "c-o" => (Key::Char('o'), ctrl),
                 "c-y" => (Key::Char('y'), ctrl),
                 "bs" => (Key::Backspace, Mods::default()),
                 "del" => (Key::Delete, Mods::default()),
@@ -170,19 +172,25 @@ pub fn replay_hosted(
     host: &mut FakeHost,
 ) -> (Session, Snapshot) {
     let mut session = Session::new(theme, host_kind);
+    let snapshot = replay_into(&mut session, events, host);
+    (session, snapshot)
+}
+
+/// Feeds raw events through `InputMapper`, `Session::dispatch`, and the host's effects, starting
+/// from the session's current state, and returns the snapshot it ends in.
+pub fn replay_into(session: &mut Session, events: &[RawEvent], host: &mut FakeHost) -> Snapshot {
     let mut mapper = InputMapper::new(session.theme().metrics);
     let area = Rect::new(0, 0, 80, 24);
     let mut layout = LayoutMap::default();
     for event in events {
-        for command in mapper.map(*event, &layout, &session) {
+        for command in mapper.map(*event, &layout, session) {
             session.dispatch(command);
         }
-        host.run(&mut session);
+        host.run(session);
         let mut buf = Buffer::empty(area);
-        layout = render(&session, area, &mut buf);
+        layout = render(session, area, &mut buf);
     }
-    let snapshot = snapshot_of(&session);
-    (session, snapshot)
+    snapshot_of(session)
 }
 
 /// Feeds raw events through `InputMapper` and `Session::dispatch` with an explicit theme.
@@ -232,13 +240,13 @@ pub trait TargetTranslate {
     fn translate(&self, event: Self::Event, t_ms: u64) -> Option<RawEvent>;
 }
 
-/// Replays a scenario through a target's translation with a given theme and checks the snapshot.
-pub fn check_target_with_theme<T: TargetTranslate>(
+/// A scenario's keys as raw events, through a target's own translation (its keys, resizes, and
+/// pointer events become the events the core would see on that target).
+pub fn translate_script<T: TargetTranslate>(
     target: &T,
-    s: &Scenario,
-    theme: proto123_theme::Theme,
-) -> Result<(), String> {
-    let kinds = core_kinds(s.script).map_err(|e| format!("scenario {:?}: {e}", s.name))?;
+    script: &str,
+) -> Result<Vec<RawEvent>, String> {
+    let kinds = core_kinds(script)?;
     let mut events = Vec::new();
     for (i, kind) in kinds.iter().enumerate() {
         let t_ms = (i as u64 + 1) * 10;
@@ -247,18 +255,24 @@ pub fn check_target_with_theme<T: TargetTranslate>(
             RawKind::Resize { cols, rows } => target.resize_event(*cols, *rows),
             other => target
                 .pointer_event(*other)
-                .ok_or_else(|| format!("scenario {:?}: unexpected kind {other:?}", s.name))?,
+                .ok_or_else(|| format!("unexpected kind {other:?}"))?,
         };
         match target.translate(platform, t_ms) {
             Some(event) => events.push(event),
-            None => {
-                return Err(format!(
-                    "scenario {:?}: target dropped event {kind:?}",
-                    s.name
-                ));
-            }
+            None => return Err(format!("target dropped event {kind:?}")),
         }
     }
+    Ok(events)
+}
+
+/// Replays a scenario through a target's translation with a given theme and checks the snapshot.
+pub fn check_target_with_theme<T: TargetTranslate>(
+    target: &T,
+    s: &Scenario,
+    theme: proto123_theme::Theme,
+) -> Result<(), String> {
+    let events =
+        translate_script(target, s.script).map_err(|e| format!("scenario {:?}: {e}", s.name))?;
     let (_, actual) = replay_with_theme(&events, theme);
     if actual == s.expect {
         Ok(())

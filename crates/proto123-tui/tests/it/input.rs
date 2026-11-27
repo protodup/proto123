@@ -42,6 +42,28 @@ fn arrows_map_to_relative_moves_in_ready() {
 }
 
 #[test]
+fn ctrl_s_and_ctrl_o_save_and_open_from_ready() {
+    let (s, map) = ready_session();
+    let mut mapper = InputMapper::new(GridMetrics::DEFAULT);
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    let press = |c: char| RawKind::Key {
+        key: Key::Char(c),
+        mods: ctrl,
+    };
+    assert_eq!(
+        mapper.map(event(press('s')), &map, &s),
+        vec![Command::FileSave]
+    );
+    assert_eq!(
+        mapper.map(event(press('o')), &map, &s),
+        vec![Command::FileOpen]
+    );
+}
+
+#[test]
 fn printable_key_starts_an_entry_and_enter_commits_downward() {
     let (mut s, map) = ready_session();
     let mut mapper = InputMapper::new(GridMetrics::DEFAULT);

@@ -2,7 +2,7 @@
 //! arrives as raw primitives from `web/host.js` and is interpreted by the shared core.
 
 use crate::translate;
-use proto123_engine::{Command, Effect, FetchMode, HostKind, Redraw, Session, UtcMillis};
+use proto123_engine::{Command, Effect, FetchMode, HostKind, IoError, Redraw, Session, UtcMillis};
 use proto123_theme::high_contrast;
 use proto123_tui::RawEvent;
 use proto123_tui::{CellMetrics, InputMapper, LayoutMap, RawKind, render};
@@ -353,6 +353,66 @@ pub fn on_key(
         Some(app) => apply_raw(app, raw, now),
         None => Ok(Reply::none()),
     })
+}
+
+/// The browser read the file the pending pick chose (contracts/wasm-bridge.md §2). The core
+/// decides whether the token still matters; a stale token changes nothing.
+#[wasm_bindgen]
+pub fn io_loaded(token: f64, name: &str, bytes: &[u8], now_ms: f64) -> Result<Reply, JsValue> {
+    run_io(
+        Command::IoLoaded {
+            token: token as u64,
+            name: name.to_owned(),
+            bytes: bytes.to_vec(),
+            resolved: None,
+        },
+        now_ms,
+    )
+}
+
+/// The browser could not supply the pending file. `code` is one of the `IoError` codes
+/// (host-io §4); `http_status` is read only for `http`.
+#[wasm_bindgen]
+pub fn io_failed(token: f64, code: &str, http_status: u16, now_ms: f64) -> Result<Reply, JsValue> {
+    run_io(
+        Command::IoFailed {
+            token: token as u64,
+            error: io_error(code, http_status),
+        },
+        now_ms,
+    )
+}
+
+/// The user closed the picker without choosing a file.
+#[wasm_bindgen]
+pub fn io_picker_cancelled(token: f64, now_ms: f64) -> Result<Reply, JsValue> {
+    run_io(Command::IoPickerCancelled { token: token as u64 }, now_ms)
+}
+
+fn run_io(command: Command, now_ms: f64) -> Result<Reply, JsValue> {
+    let now = UtcMillis(now_ms as u64);
+    APP.with(|cell| match cell.borrow_mut().as_mut() {
+        Some(app) => finish(app, vec![command], false, now),
+        None => Ok(Reply::none()),
+    })
+}
+
+fn io_error(code: &str, http_status: u16) -> IoError {
+    match code {
+        "not_found" => IoError::NotFound,
+        "permission" => IoError::Permission,
+        "exists" => IoError::Exists,
+        "invalid_path" => IoError::InvalidPath,
+        "no_space" => IoError::NoSpace,
+        "network" => IoError::Network,
+        "timeout" => IoError::Timeout,
+        "http" => IoError::Http {
+            status: http_status,
+        },
+        "too_large" => IoError::TooLarge,
+        "cancelled" => IoError::Cancelled,
+        _ => IoError::Io,
+    }
 }
 
 /// One DOM pointer event, built by the page and passed to `on_pointer`. Grouping the fields keeps
