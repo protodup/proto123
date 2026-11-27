@@ -22,7 +22,7 @@ impl CellDelta {
         Self { changes }
     }
 
-    /// Changes to pass to `CalcSheet::apply` when applying (doing or redoing) this delta.
+    /// Changes to pass to `CalcBook::apply` when applying (doing or redoing) this delta.
     pub fn after_changes(&self) -> Vec<(CellAddr, Option<CellContent>)> {
         self.changes
             .iter()
@@ -30,7 +30,7 @@ impl CellDelta {
             .collect()
     }
 
-    /// Changes to pass to `CalcSheet::apply` when undoing this delta.
+    /// Changes to pass to `CalcBook::apply` when undoing this delta.
     pub fn before_changes(&self) -> Vec<(CellAddr, Option<CellContent>)> {
         self.changes
             .iter()

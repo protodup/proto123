@@ -1,4 +1,4 @@
-//! L2 calculation: the workbook plus its dependency graph. `CalcSheet::apply` is the only
+//! L2 calculation: the workbook plus its dependency graph. `CalcBook::apply` is the only
 //! writer of cell contents; it recalculates the dirty subgraph once, in dependency order.
 
 mod graph;
@@ -23,15 +23,15 @@ pub struct RecalcReport {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct CalcSheet {
+pub struct CalcBook {
     workbook: Workbook,
     graph: DependencyGraph,
 }
 
 /// Reads the sheet for the evaluator without copying it.
-struct SheetSource<'a>(&'a Sheet);
+struct BookSource<'a>(&'a Sheet);
 
-impl CellSource for SheetSource<'_> {
+impl CellSource for BookSource<'_> {
     fn value(&self, addr: CellAddr) -> Value {
         self.0.value(addr)
     }
@@ -42,7 +42,7 @@ impl CellSource for SheetSource<'_> {
     }
 }
 
-impl CalcSheet {
+impl CalcBook {
     pub fn new() -> Self {
         Self::default()
     }
@@ -98,7 +98,7 @@ impl CalcSheet {
                 .unwrap_or_else(|| self.value(*addr));
             let after = match self.content(*addr) {
                 Some(CellContent::Formula(f)) => {
-                    let v = evaluate(&f.expr, &SheetSource(&self.workbook.sheet));
+                    let v = evaluate(&f.expr, &BookSource(&self.workbook.sheet));
                     self.workbook.sheet.set_value(*addr, v.clone());
                     report.evaluated.push(*addr);
                     v

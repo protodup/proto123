@@ -6,7 +6,7 @@ use crate::menu::MenuState;
 use crate::point::PointState;
 use crate::prompt::Prompt;
 use crate::strings::{StringKey, text};
-use proto123_calc::CalcSheet;
+use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange};
 use proto123_ops::UndoStack;
 use proto123_theme::{GlyphSet, Theme, ThemeId, for_id};
@@ -100,7 +100,7 @@ pub struct Outcome {
 
 #[derive(Clone, Debug)]
 pub struct Session {
-    calc: CalcSheet,
+    calc: CalcBook,
     undo: UndoStack,
     mode: Mode,
     active: CellAddr,
@@ -121,7 +121,7 @@ pub struct Session {
 impl Session {
     pub fn new(theme: Theme) -> Self {
         Self {
-            calc: CalcSheet::new(),
+            calc: CalcBook::new(),
             undo: UndoStack::new(),
             mode: Mode::Ready,
             active: CellAddr::ORIGIN,
@@ -139,7 +139,7 @@ impl Session {
         }
     }
 
-    pub fn calc(&self) -> &CalcSheet {
+    pub fn calc(&self) -> &CalcBook {
         &self.calc
     }
 
@@ -395,7 +395,7 @@ impl Session {
         self.prompt = prompt;
     }
 
-    pub(crate) fn calc_mut(&mut self) -> &mut CalcSheet {
+    pub(crate) fn calc_mut(&mut self) -> &mut CalcBook {
         &mut self.calc
     }
 

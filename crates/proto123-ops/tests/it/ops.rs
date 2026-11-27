@@ -1,4 +1,4 @@
-use proto123_calc::CalcSheet;
+use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, RefAddr};
 use proto123_formula::Formula;
 use proto123_model::{Alignment, CellContent};
@@ -21,14 +21,14 @@ fn form(body: &str) -> CellContent {
     CellContent::Formula(Formula::parse(body).unwrap())
 }
 
-fn apply_op(calc: &mut CalcSheet, op: Op) {
+fn apply_op(calc: &mut CalcBook, op: Op) {
     let delta = op.plan(calc);
     calc.apply(&delta.after_changes());
 }
 
 #[test]
 fn erase_clears_range_and_recalculates_dependents() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (addr("A1"), Some(num(10.0))),
         (addr("A2"), Some(num(20.0))),
@@ -49,7 +49,7 @@ fn erase_clears_range_and_recalculates_dependents() {
 
 #[test]
 fn copy_tiles_single_cell_and_column_and_anchors_smaller_dest() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     for r in 1..=10 {
         calc.apply(&[(addr(&format!("A{r}")), Some(num(f64::from(r))))]);
     }
@@ -73,7 +73,7 @@ fn copy_tiles_single_cell_and_column_and_anchors_smaller_dest() {
     }
 
     // 1x3 source into B1:B10 fills B1:B9 (3 whole tiles), leaving B10 untouched.
-    let mut c2 = CalcSheet::new();
+    let mut c2 = CalcBook::new();
     c2.apply(&[
         (addr("A1"), Some(num(1.0))),
         (addr("A2"), Some(num(2.0))),
@@ -94,7 +94,7 @@ fn copy_tiles_single_cell_and_column_and_anchors_smaller_dest() {
     assert_eq!(c2.value(addr("B10")), Value::Number(99.0));
 
     // Smaller destination (1x1) pastes source once anchored at top-left.
-    let mut c3 = CalcSheet::new();
+    let mut c3 = CalcBook::new();
     c3.apply(&[
         (addr("A1"), Some(num(10.0))),
         (addr("A2"), Some(form("A1+5"))),
@@ -113,7 +113,7 @@ fn copy_tiles_single_cell_and_column_and_anchors_smaller_dest() {
 
 #[test]
 fn copy_preserves_alignment_and_dollar_flags_and_handles_ranges_and_overlap() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (addr("A1"), Some(num(3.0))),
         (addr("A2"), Some(num(4.0))),
@@ -156,7 +156,7 @@ fn copy_preserves_alignment_and_dollar_flags_and_handles_ranges_and_overlap() {
     );
 
     // Overlapping copy A1:B1 -> B1:C1 matches capture-source-first.
-    let mut ov = CalcSheet::new();
+    let mut ov = CalcBook::new();
     ov.apply(&[(addr("A1"), Some(num(10.0))), (addr("B1"), Some(num(20.0)))]);
     apply_op(
         &mut ov,
@@ -172,7 +172,7 @@ fn copy_preserves_alignment_and_dollar_flags_and_handles_ranges_and_overlap() {
 
 #[test]
 fn move_relocates_redirects_and_marks_overwritten_refs_invalid() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (addr("Z1"), Some(num(5.0))),
         (addr("A1"), Some(num(10.0))),
@@ -227,7 +227,7 @@ fn move_relocates_redirects_and_marks_overwritten_refs_invalid() {
 
 #[test]
 fn overlapping_move_matches_capture_source_first() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (addr("A1"), Some(num(1.0))),
         (addr("A2"), Some(num(2.0))),

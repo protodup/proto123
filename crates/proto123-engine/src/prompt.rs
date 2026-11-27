@@ -3,7 +3,7 @@
 use crate::command::{CaretKey, PromptButton};
 use crate::session::{Mode, Session, Status, StatusKind, Viewport};
 use crate::strings::StringKey;
-use proto123_calc::CalcSheet;
+use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, RefAddr};
 use proto123_ops::Op;
 
@@ -153,7 +153,7 @@ impl Session {
     }
 
     fn reset_workbook(&mut self) {
-        *self.calc_mut() = CalcSheet::new();
+        *self.calc_mut() = CalcBook::new();
         self.undo_mut().clear();
         self.set_active_raw(CellAddr::ORIGIN);
         self.set_anchor(None);

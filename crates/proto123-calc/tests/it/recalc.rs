@@ -1,4 +1,4 @@
-use proto123_calc::CalcSheet;
+use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, RefAddr};
 use proto123_formula::Formula;
 use proto123_model::CellContent;
@@ -18,7 +18,7 @@ fn formula(body: &str) -> Option<CellContent> {
 
 #[test]
 fn sum_updates_when_an_input_changes() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (at("A1"), num(120.0)),
         (at("A2"), num(80.0)),
@@ -31,7 +31,7 @@ fn sum_updates_when_an_input_changes() {
 
 #[test]
 fn evaluates_exactly_the_transitive_dependents_once_in_order() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (at("A1"), num(1.0)),
         (at("B1"), formula("A1+1")),
@@ -44,7 +44,7 @@ fn evaluates_exactly_the_transitive_dependents_once_in_order() {
 
 #[test]
 fn unrelated_cells_are_not_evaluated() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (at("A1"), num(1.0)),
         (at("B1"), formula("A1+1")),
@@ -57,7 +57,7 @@ fn unrelated_cells_are_not_evaluated() {
 
 #[test]
 fn sc003_ten_dependents_of_ten_thousand_formulas() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     let mut batch = vec![(at("A1"), num(1.0))];
     for i in 0..10u32 {
         let addr = CellAddr::new(1, 100 + i).unwrap();
@@ -74,14 +74,14 @@ fn sc003_ten_dependents_of_ten_thousand_formulas() {
 
 #[test]
 fn self_reference_shows_circ() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[(at("A1"), formula("A1+1"))]);
     assert_eq!(calc.value(at("A1")), Value::Error(ErrorKind::Circ));
 }
 
 #[test]
 fn two_cycle_with_dependent_and_recovery() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[
         (at("A1"), formula("B1")),
         (at("B1"), formula("A1")),
@@ -97,7 +97,7 @@ fn two_cycle_with_dependent_and_recovery() {
 
 #[test]
 fn erasing_an_input_propagates_as_zero() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     calc.apply(&[(at("A1"), num(3.0)), (at("B1"), formula("A1*2"))]);
     calc.apply(&[(at("A1"), None)]);
     assert_eq!(calc.value(at("B1")), Value::Number(0.0));

@@ -1,11 +1,11 @@
 use crate::delta::CellDelta;
-use proto123_calc::CalcSheet;
+use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW};
 use proto123_model::CellContent;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Pure atomic spreadsheet mutations. Each variant plans a reversible [`CellDelta`] against
-/// a read-only [`CalcSheet`] without mutating it (research R10).
+/// a read-only [`CalcBook`] without mutating it (research R10).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
     SetCell {
@@ -26,7 +26,7 @@ pub enum Op {
 }
 
 impl Op {
-    pub fn plan(&self, calc: &CalcSheet) -> CellDelta {
+    pub fn plan(&self, calc: &CalcBook) -> CellDelta {
         match self {
             Self::SetCell { addr, content } => plan_set_cell(calc, *addr, content.clone()),
             Self::Erase { range } => plan_erase(calc, *range),
@@ -36,7 +36,7 @@ impl Op {
     }
 }
 
-fn plan_set_cell(calc: &CalcSheet, addr: CellAddr, after: Option<CellContent>) -> CellDelta {
+fn plan_set_cell(calc: &CalcBook, addr: CellAddr, after: Option<CellContent>) -> CellDelta {
     let before = calc.content(addr).cloned();
     if before == after {
         return CellDelta::default();
@@ -46,7 +46,7 @@ fn plan_set_cell(calc: &CalcSheet, addr: CellAddr, after: Option<CellContent>) -
     }
 }
 
-fn plan_erase(calc: &CalcSheet, range: CellRange) -> CellDelta {
+fn plan_erase(calc: &CalcBook, range: CellRange) -> CellDelta {
     let mut changes = Vec::new();
     calc.sheet().for_each_populated_in(range, |addr, cell| {
         changes.push((addr, Some(cell.content.clone()), None));
@@ -54,7 +54,7 @@ fn plan_erase(calc: &CalcSheet, range: CellRange) -> CellDelta {
     CellDelta { changes }
 }
 
-fn plan_copy(calc: &CalcSheet, src: CellRange, dest: CellRange) -> CellDelta {
+fn plan_copy(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
     let mut captured: HashMap<(u32, u32), CellContent> = HashMap::new();
     calc.sheet().for_each_populated_in(src, |addr, cell| {
         let oc = addr.col().saturating_sub(src.start().col());
@@ -137,7 +137,7 @@ fn plan_copy(calc: &CalcSheet, src: CellRange, dest: CellRange) -> CellDelta {
     build_delta(calc, planned)
 }
 
-fn plan_move(calc: &CalcSheet, src: CellRange, dest: CellRange) -> CellDelta {
+fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
     let dc = i64::from(dest.start().col()) - i64::from(src.start().col());
     let dr = i64::from(dest.start().row()) - i64::from(src.start().row());
     if dc == 0 && dr == 0 {
@@ -202,7 +202,7 @@ fn plan_move(calc: &CalcSheet, src: CellRange, dest: CellRange) -> CellDelta {
     build_delta(calc, planned)
 }
 
-fn build_delta(calc: &CalcSheet, planned: BTreeMap<CellAddr, Option<CellContent>>) -> CellDelta {
+fn build_delta(calc: &CalcBook, planned: BTreeMap<CellAddr, Option<CellContent>>) -> CellDelta {
     let mut changes = Vec::new();
     for (addr, after) in planned {
         let before = calc.content(addr).cloned();

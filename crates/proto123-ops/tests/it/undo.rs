@@ -1,4 +1,4 @@
-use proto123_calc::CalcSheet;
+use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, CellRange, RefAddr};
 use proto123_formula::Formula;
 use proto123_model::{Alignment, CellContent};
@@ -30,7 +30,7 @@ fn cell_delta_invert_round_trip() {
 #[test]
 fn new_command_after_undo_clears_redo_and_capacity_drops_oldest() {
     let mut stack = UndoStack::with_capacity(3);
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     for i in 1..=4 {
         let op = Op::SetCell {
             addr: addr("A1"),
@@ -57,7 +57,7 @@ fn new_command_after_undo_clears_redo_and_capacity_drops_oldest() {
 
 #[test]
 fn hundred_random_mutating_ops_undo_and_redo_to_exact_snapshots() {
-    let mut calc = CalcSheet::new();
+    let mut calc = CalcBook::new();
     let mut stack = UndoStack::new();
     let mut snapshots = vec![calc.sheet().clone()];
 
