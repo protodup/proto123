@@ -1,8 +1,9 @@
-use proto123_calc::CalcBook;
-use proto123_calc::FIRST_SHEET;
+use proto123_calc::{CalcBook, FIRST_SHEET};
+use proto123_coord::SheetId;
 use proto123_coord::{CellAddr, CellRange, RefAddr};
 use proto123_formula::{Flavour, Formula};
 use proto123_model::{Alignment, CellContent};
+use proto123_model::{Workbook, Worksheet};
 use proto123_ops::Op;
 use proto123_value::{ErrorKind, Value};
 
@@ -23,8 +24,8 @@ fn form(body: &str) -> CellContent {
 }
 
 fn apply_op(calc: &mut CalcBook, op: Op) {
-    let delta = op.plan(calc);
-    calc.apply(&delta.after_changes());
+    let step = op.plan(calc, FIRST_SHEET);
+    calc.apply(&step.after_changes());
 }
 
 #[test]
@@ -298,5 +299,120 @@ fn overlapping_move_matches_capture_source_first() {
             .unwrap()
             .formula_bar_text(),
         "=#REF!"
+    );
+}
+
+// Multi-sheet behaviour (Spec 002 T030): steps act on the chosen sheet, copies keep sheet
+// parts, moves follow the moved sheet only, and spans are never redirected (FR-062).
+
+fn two_sheets() -> (CalcBook, SheetId, SheetId) {
+    let mut wb = Workbook::new();
+    let costs = wb.find("Sheet1").unwrap();
+    wb.set_name(costs, "Costs").unwrap();
+    let id = wb.alloc_id();
+    wb.insert_sheet(1, Worksheet::new(id, "Income")).unwrap();
+    (CalcBook::from_workbook(wb).0, costs, id)
+}
+
+fn put(calc: &mut CalcBook, sheet: SheetId, cell: &str, content: CellContent) {
+    calc.apply(&[(sheet, addr(cell), Some(content))]);
+}
+
+#[test]
+fn erase_on_one_sheet_is_one_step_that_leaves_other_sheets_alone() {
+    let (mut calc, costs, income) = two_sheets();
+    put(&mut calc, costs, "A1", num(10.0));
+    put(&mut calc, costs, "A2", num(20.0));
+    put(&mut calc, income, "A1", num(5.0));
+
+    let step = Op::Erase {
+        range: range("A1:A2"),
+    }
+    .plan(&calc, costs);
+    assert!(step.cells.iter().all(|c| c.0 == costs));
+    assert!(step.structure.is_none());
+    calc.apply(&step.after_changes());
+    assert_eq!(calc.value(costs, addr("A1")), Value::Empty);
+    assert_eq!(calc.value(income, addr("A1")), Value::Number(5.0));
+}
+
+#[test]
+fn copy_keeps_the_sheet_part_of_cross_sheet_references() {
+    let (mut calc, costs, income) = two_sheets();
+    put(&mut calc, costs, "A1", num(5.0));
+    put(&mut calc, income, "B1", form("Costs!A1*2"));
+
+    let step = Op::Copy {
+        src: range("B1:B1"),
+        dest: range("B2:B2"),
+    }
+    .plan(&calc, income);
+    calc.apply(&step.after_changes());
+    assert_eq!(
+        calc.content(income, addr("B2"))
+            .map(|c| c.formula_bar_text()),
+        Some("=Costs!A2*2".to_owned())
+    );
+}
+
+#[test]
+fn move_redirects_references_that_name_the_moved_sheet_and_leaves_sheetless_ones_alone() {
+    let (mut calc, costs, income) = two_sheets();
+    put(&mut calc, costs, "A1", num(5.0));
+    put(&mut calc, income, "A1", form("Costs!A1*2"));
+    put(&mut calc, income, "B1", form("A1+1"));
+
+    let step = Op::Move {
+        src: range("A1:A1"),
+        dest: range("C1:C1"),
+    }
+    .plan(&calc, costs);
+    assert!(
+        step.cells.iter().any(|c| c.0 == income),
+        "one step spans both sheets"
+    );
+    assert!(step.cells.iter().any(|c| c.0 == costs));
+    calc.apply(&step.after_changes());
+
+    assert_eq!(
+        calc.content(income, addr("A1"))
+            .map(|c| c.formula_bar_text()),
+        Some("=Costs!C1*2".to_owned())
+    );
+    assert_eq!(calc.value(income, addr("A1")), Value::Number(10.0));
+    assert_eq!(
+        calc.content(income, addr("B1"))
+            .map(|c| c.formula_bar_text()),
+        Some("=A1+1".to_owned())
+    );
+}
+
+#[test]
+fn move_leaves_a_span_reference_unchanged_when_a_middle_sheet_cell_moves() {
+    let mut wb = Workbook::new();
+    let jan = wb.find("Sheet1").unwrap();
+    wb.set_name(jan, "Jan").unwrap();
+    let mut ids = Vec::new();
+    for name in ["Feb", "Mar", "Total"] {
+        let id = wb.alloc_id();
+        wb.insert_sheet(wb.sheets().len(), Worksheet::new(id, name))
+            .unwrap();
+        ids.push(id);
+    }
+    let (feb, total) = (ids[0], ids[2]);
+    let mut calc = CalcBook::from_workbook(wb).0;
+    put(&mut calc, feb, "B2", num(2.0));
+    put(&mut calc, total, "A1", form("SUM(Jan:Mar!B2)"));
+
+    let step = Op::Move {
+        src: range("B2:B2"),
+        dest: range("C2:C2"),
+    }
+    .plan(&calc, feb);
+    calc.apply(&step.after_changes());
+    assert_eq!(
+        calc.content(total, addr("A1"))
+            .map(|c| c.formula_bar_text()),
+        Some("=SUM(Jan:Mar!B2)".to_owned())
     );
 }

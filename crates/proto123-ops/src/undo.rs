@@ -1,14 +1,14 @@
-use crate::delta::CellDelta;
+use crate::delta::Step;
 use std::collections::VecDeque;
 
 /// Default undo stack depth (SC-006 requires at least 100 steps).
 pub const DEFAULT_CAPACITY: usize = 1_000;
 
-/// Bounded undo/redo history of reversible [`CellDelta`]s.
+/// Bounded undo/redo history of reversible [`Step`]s.
 #[derive(Clone, Debug)]
 pub struct UndoStack {
-    undo: VecDeque<CellDelta>,
-    redo: Vec<CellDelta>,
+    undo: VecDeque<Step>,
+    redo: Vec<Step>,
     capacity: usize,
 }
 
@@ -32,9 +32,9 @@ impl UndoStack {
     }
 
     /// Records a new mutating step and discards any redo history (FR-018).
-    /// Empty deltas are ignored so no-op commands create no undo step.
-    pub fn push(&mut self, delta: CellDelta) {
-        if delta.is_empty() {
+    /// Empty steps are ignored so no-op commands create no undo step.
+    pub fn push(&mut self, step: Step) {
+        if step.is_empty() {
             return;
         }
         self.redo.clear();
@@ -44,26 +44,26 @@ impl UndoStack {
         if self.undo.len() == self.capacity {
             self.undo.pop_front();
         }
-        self.undo.push_back(delta);
+        self.undo.push_back(step);
     }
 
-    /// Pops the most recent delta for undoing and moves it to the redo stack.
-    pub fn undo(&mut self) -> Option<CellDelta> {
-        let delta = self.undo.pop_back()?;
-        self.redo.push(delta.clone());
-        Some(delta)
+    /// Pops the most recent step for undoing and moves it to the redo stack.
+    pub fn undo(&mut self) -> Option<Step> {
+        let step = self.undo.pop_back()?;
+        self.redo.push(step.clone());
+        Some(step)
     }
 
-    /// Pops the most recently undone delta for redoing and moves it back to the undo stack.
-    pub fn redo(&mut self) -> Option<CellDelta> {
-        let delta = self.redo.pop()?;
+    /// Pops the most recently undone step for redoing and moves it back to the undo stack.
+    pub fn redo(&mut self) -> Option<Step> {
+        let step = self.redo.pop()?;
         if self.capacity > 0 {
             if self.undo.len() == self.capacity {
                 self.undo.pop_front();
             }
-            self.undo.push_back(delta.clone());
+            self.undo.push_back(step.clone());
         }
-        Some(delta)
+        Some(step)
     }
 
     pub fn clear(&mut self) {

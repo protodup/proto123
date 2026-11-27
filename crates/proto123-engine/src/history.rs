@@ -8,7 +8,7 @@ impl Session {
     /// Plans and applies `op`, pushing a non-empty delta onto the undo stack.
     /// Returns true when the visible sheet changed.
     pub(crate) fn apply_op(&mut self, op: Op) -> bool {
-        let delta = op.plan(self.calc());
+        let delta = op.plan(self.calc(), self.active_sheet());
         if delta.is_empty() {
             return false;
         }

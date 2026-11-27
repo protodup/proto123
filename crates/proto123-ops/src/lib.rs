@@ -4,6 +4,6 @@ mod delta;
 mod ops;
 mod undo;
 
-pub use delta::CellDelta;
+pub use delta::{SheetCellChange, SheetChange, Step};
 pub use ops::Op;
 pub use undo::{DEFAULT_CAPACITY, UndoStack};

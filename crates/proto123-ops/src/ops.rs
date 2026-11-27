@@ -1,12 +1,12 @@
-use crate::delta::CellDelta;
-use proto123_calc::{CalcBook, CellKey, FIRST_SHEET};
-use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW};
+use crate::delta::Step;
+use proto123_calc::{CalcBook, CellKey};
+use proto123_coord::{CellAddr, CellRange, MAX_COL, MAX_ROW, SheetId};
 use proto123_formula::MoveHost;
 use proto123_model::CellContent;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// Pure atomic spreadsheet mutations. Each variant plans a reversible [`CellDelta`] against
-/// a read-only [`CalcBook`] without mutating it (research R10).
+/// Pure atomic spreadsheet mutations. Each variant plans a reversible [`Step`] for one sheet
+/// against a read-only [`CalcBook`] without mutating it (research R10).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
     SetCell {
@@ -26,38 +26,57 @@ pub enum Op {
     },
 }
 
+/// Planned cell contents keyed by sheet and cell; `None` erases.
+type Planned = BTreeMap<CellKey, Option<CellContent>>;
+
 impl Op {
-    pub fn plan(&self, calc: &CalcBook) -> CellDelta {
+    /// The step that applies this op to `sheet`. Empty when the op changes nothing or `sheet`
+    /// does not exist.
+    pub fn plan(&self, calc: &CalcBook, sheet: SheetId) -> Step {
         match self {
-            Self::SetCell { addr, content } => plan_set_cell(calc, *addr, content.clone()),
-            Self::Erase { range } => plan_erase(calc, *range),
-            Self::Copy { src, dest } => plan_copy(calc, *src, *dest),
-            Self::Move { src, dest } => plan_move(calc, *src, *dest),
+            Self::SetCell { addr, content } => plan_set_cell(calc, sheet, *addr, content.clone()),
+            Self::Erase { range } => plan_erase(calc, sheet, *range),
+            Self::Copy { src, dest } => plan_copy(calc, sheet, *src, *dest),
+            Self::Move { src, dest } => plan_move(calc, sheet, *src, *dest),
         }
     }
 }
 
-fn plan_set_cell(calc: &CalcBook, addr: CellAddr, after: Option<CellContent>) -> CellDelta {
-    let before = calc.content(FIRST_SHEET, addr).cloned();
+fn plan_set_cell(
+    calc: &CalcBook,
+    sheet: SheetId,
+    addr: CellAddr,
+    after: Option<CellContent>,
+) -> Step {
+    let before = calc.content(sheet, addr).cloned();
     if before == after {
-        return CellDelta::default();
+        return Step::default();
     }
-    CellDelta {
-        changes: vec![(addr, before, after)],
+    Step {
+        cells: vec![(sheet, addr, before, after)],
+        structure: None,
     }
 }
 
-fn plan_erase(calc: &CalcBook, range: CellRange) -> CellDelta {
-    let mut changes = Vec::new();
-    calc.sheet().for_each_populated_in(range, |addr, cell| {
-        changes.push((addr, Some(cell.content.clone()), None));
-    });
-    CellDelta { changes }
+fn plan_erase(calc: &CalcBook, sheet: SheetId, range: CellRange) -> Step {
+    let mut cells = Vec::new();
+    if let Some(ws) = calc.workbook().sheet(sheet) {
+        ws.cells.for_each_populated_in(range, |addr, cell| {
+            cells.push((sheet, addr, Some(cell.content.clone()), None));
+        });
+    }
+    Step {
+        cells,
+        structure: None,
+    }
 }
 
-fn plan_copy(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
+fn plan_copy(calc: &CalcBook, sheet: SheetId, src: CellRange, dest: CellRange) -> Step {
+    let Some(ws) = calc.workbook().sheet(sheet) else {
+        return Step::default();
+    };
     let mut captured: HashMap<(u32, u32), CellContent> = HashMap::new();
-    calc.sheet().for_each_populated_in(src, |addr, cell| {
+    ws.cells.for_each_populated_in(src, |addr, cell| {
         let oc = addr.col().saturating_sub(src.start().col());
         let or = addr.row().saturating_sub(src.start().row());
         captured.insert((oc, or), cell.content.clone());
@@ -87,17 +106,17 @@ fn plan_copy(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
         .saturating_add(span_h.saturating_sub(1))
         .min(MAX_ROW);
     let Some(end_addr) = CellAddr::new(end_col, end_row) else {
-        return CellDelta::default();
+        return Step::default();
     };
     let target_rect = CellRange::new(dest.start(), end_addr);
 
-    let mut planned: BTreeMap<CellAddr, Option<CellContent>> = BTreeMap::new();
-    calc.sheet().for_each_populated_in(target_rect, |addr, _| {
-        planned.insert(addr, None);
+    let mut planned: Planned = BTreeMap::new();
+    ws.cells.for_each_populated_in(target_rect, |addr, _| {
+        planned.insert(CellKey { sheet, addr }, None);
     });
 
     if captured.is_empty() {
-        return build_delta(calc, planned);
+        return build_step(calc, planned);
     }
 
     // Bound hostile huge-tile copies so a multi-million-cell paste cannot hang or OOM.
@@ -105,7 +124,7 @@ fn plan_copy(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
         .saturating_mul(u64::from(tiles_y))
         .saturating_mul(u64::try_from(captured.len()).unwrap_or(u64::MAX));
     if total_writes > 250_000 {
-        return CellDelta::default();
+        return Step::default();
     }
 
     for ty in 0..tiles_y {
@@ -126,59 +145,68 @@ fn plan_copy(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
                 else {
                     continue;
                 };
+                // Shifting keeps each reference's sheet part (Spec 002 US2 scenario 3).
                 let shifted = match content {
                     CellContent::Formula(f) => CellContent::Formula(f.shifted(dc, dr)),
                     other => other.clone(),
                 };
-                planned.insert(target, Some(shifted));
+                planned.insert(
+                    CellKey {
+                        sheet,
+                        addr: target,
+                    },
+                    Some(shifted),
+                );
             }
         }
     }
 
-    build_delta(calc, planned)
+    build_step(calc, planned)
 }
 
-/// Move context while the workbook has one sheet: every formula lives on the moved sheet, and
-/// no sheet name can be the moved sheet yet (Spec 002 T026 gives sheets their names).
-const SINGLE_SHEET_MOVE: MoveHost<'static> = MoveHost {
-    host_is_moved_sheet: true,
-    moved_sheet: "",
-};
-
-fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
+fn plan_move(calc: &CalcBook, sheet: SheetId, src: CellRange, dest: CellRange) -> Step {
     let dc = i64::from(dest.start().col()) - i64::from(src.start().col());
     let dr = i64::from(dest.start().row()) - i64::from(src.start().row());
     if dc == 0 && dr == 0 {
-        return CellDelta::default();
+        return Step::default();
     }
+    let Some(ws) = calc.workbook().sheet(sheet) else {
+        return Step::default();
+    };
 
     let Some(dest_end_col) = dest
         .start()
         .col()
         .checked_add(src.width().saturating_sub(1))
     else {
-        return CellDelta::default();
+        return Step::default();
     };
     let Some(dest_end_row) = dest
         .start()
         .row()
         .checked_add(src.height().saturating_sub(1))
     else {
-        return CellDelta::default();
+        return Step::default();
     };
     let Some(dest_end) = CellAddr::new(dest_end_col, dest_end_row) else {
-        return CellDelta::default();
+        return Step::default();
     };
     let dest_rect = CellRange::new(dest.start(), dest_end);
 
+    // References to the moved sheet follow the move; references to any other sheet do not.
+    let moved_host = MoveHost {
+        host_is_moved_sheet: true,
+        moved_sheet: &ws.name,
+    };
+
     let mut captured: Vec<(CellAddr, CellContent)> = Vec::new();
-    let mut planned: BTreeMap<CellAddr, Option<CellContent>> = BTreeMap::new();
-    calc.sheet().for_each_populated_in(src, |addr, cell| {
+    let mut planned: Planned = BTreeMap::new();
+    ws.cells.for_each_populated_in(src, |addr, cell| {
         captured.push((addr, cell.content.clone()));
-        planned.insert(addr, None);
+        planned.insert(CellKey { sheet, addr }, None);
     });
-    calc.sheet().for_each_populated_in(dest_rect, |addr, _| {
-        planned.insert(addr, None);
+    ws.cells.for_each_populated_in(dest_rect, |addr, _| {
+        planned.insert(CellKey { sheet, addr }, None);
     });
 
     for (old_addr, content) in captured {
@@ -187,42 +215,56 @@ fn plan_move(calc: &CalcBook, src: CellRange, dest: CellRange) -> CellDelta {
         };
         let next = match content {
             CellContent::Formula(f) => {
-                CellContent::Formula(f.remap_move(src, dc, dr, dest_rect, SINGLE_SHEET_MOVE))
+                CellContent::Formula(f.remap_move(src, dc, dr, dest_rect, moved_host))
             }
             other => other,
         };
-        planned.insert(new_addr, Some(next));
+        planned.insert(
+            CellKey {
+                sheet,
+                addr: new_addr,
+            },
+            Some(next),
+        );
     }
 
-    // Until ops act on a chosen sheet (Spec 002 T031), only first-sheet formulas move.
+    // Every formula that reads the source or destination cells, on any sheet (FR-020, FR-062).
     let mut dependents: HashSet<CellKey> = calc
         .graph()
-        .dependents_of_range(FIRST_SHEET, src)
+        .dependents_of_range(sheet, src)
         .into_iter()
         .collect();
-    dependents.extend(calc.graph().dependents_of_range(FIRST_SHEET, dest_rect));
+    dependents.extend(calc.graph().dependents_of_range(sheet, dest_rect));
     for dep in dependents {
-        if dep.sheet != FIRST_SHEET || src.contains(dep.addr) || dest_rect.contains(dep.addr) {
+        if dep.sheet == sheet && (src.contains(dep.addr) || dest_rect.contains(dep.addr)) {
             continue;
         }
         if let Some(CellContent::Formula(f)) = calc.content(dep.sheet, dep.addr) {
-            let rewritten = f.remap_move(src, dc, dr, dest_rect, SINGLE_SHEET_MOVE);
+            let host = MoveHost {
+                host_is_moved_sheet: dep.sheet == sheet,
+                moved_sheet: &ws.name,
+            };
+            let rewritten = f.remap_move(src, dc, dr, dest_rect, host);
             if rewritten != *f {
-                planned.insert(dep.addr, Some(CellContent::Formula(rewritten)));
+                planned.insert(dep, Some(CellContent::Formula(rewritten)));
             }
         }
     }
 
-    build_delta(calc, planned)
+    build_step(calc, planned)
 }
 
-fn build_delta(calc: &CalcBook, planned: BTreeMap<CellAddr, Option<CellContent>>) -> CellDelta {
-    let mut changes = Vec::new();
-    for (addr, after) in planned {
-        let before = calc.content(FIRST_SHEET, addr).cloned();
+/// Pairs each planned content with the cell's current content, keeping only real changes.
+fn build_step(calc: &CalcBook, planned: Planned) -> Step {
+    let mut cells = Vec::new();
+    for (key, after) in planned {
+        let before = calc.content(key.sheet, key.addr).cloned();
         if before != after {
-            changes.push((addr, before, after));
+            cells.push((key.sheet, key.addr, before, after));
         }
     }
-    CellDelta { changes }
+    Step {
+        cells,
+        structure: None,
+    }
 }
