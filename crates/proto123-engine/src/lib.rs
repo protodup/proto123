@@ -25,6 +25,7 @@ pub use command::{
 };
 pub use document::{Document, Source, SourceFormat};
 pub use entry::{EntryError, classify_entry};
+pub use file_cmds::left_out_label;
 pub use io::{Effect, FetchMode, Intent, IoError, Pending, PendingKind, StartupConfig, UtcMillis};
 pub use menu::MenuState;
 pub use menu_catalog::{CATALOG_NATIVE, CATALOG_WEB, MenuKind, MenuNode, catalog};

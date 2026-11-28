@@ -1,0 +1,15 @@
+# Expected result of unsupported-content.ods: supported content loads, each §5 trigger is left out
+# and reported once (ods-mapping §5), protected formulas are kept as written (FR-054), and a formula
+# in another namespace keeps its cached value.
+sheets Report
+cell Report!A1 number 1
+cell Report!B1 text left "bold"
+cell Report!C1 text left "plain rich"
+cell Report!A2 text left "merged"
+cell Report!C2 number 5
+cell Report!A3 number 3
+cell Report!A4 number 8
+cell Report!A5 protected "of:=[.A1]~[.B1]" -> error #NAME?
+cell Report!B5 number 6
+cell Report!D5 typed currency 5
+warning left-out "number formats, cell formatting, rich text formatting, merged cells, comments, drawings and charts, hidden rows, columns, or sheets, row heights, named ranges, other sheet content, calculation settings, currency codes" protected 1 values 1 csv-unparsed 0

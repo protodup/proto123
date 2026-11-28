@@ -60,7 +60,7 @@ Every populated `<table:table-cell>` MUST carry both the machine-readable ODF va
 | Internal `CellValue` | `office:value-type` | Machine Value Attribute(s) | Cached Display (`<text:p>`) |
 |---|---|---|---|
 | `Number(f64)` | `float` | `office:value="<ieee-decimal>"` | Formatted numeric string |
-| `Currency(f64, code)` | `currency` | `office:value="<decimal>"`, `office:currency="USD"` | Formatted currency string |
+| `Currency(f64, code)` | `currency` | `office:value="<decimal>"`, `office:currency="USD"` (the code is kept when it is three ASCII letters; any other code is left out and reported, FR-022) | Formatted currency string |
 | `Percentage(f64)` | `percentage` | `office:value="<ratio>"` (e.g., `0.25`) | Formatted percent (e.g., `25%`) |
 | `Date(NaiveDate)` | `date` | `office:date-value="YYYY-MM-DD"` | Formatted date string |
 | `DateTime(NaiveDateTime)` | `date` | `office:date-value="YYYY-MM-DDTHH:MM:SS"` | Formatted date-time string |
@@ -72,6 +72,8 @@ Every populated `<table:table-cell>` MUST carry both the machine-readable ODF va
 
 - Non-finite IEEE-754 numbers (`NaN`, `±Inf`) MUST NEVER be serialized as raw `office:value="NaN"` or `"inf"`; they MUST evaluate to `#NUM!` or `#DIV/0!` before serialization.
 - Date/time conversions MUST use `chrono`—never hand-rolled calendar arithmetic.
+- **Typed values in formulas.** Dates are day serial numbers counted from the ODF null date `1899-12-30`; times are fractions of a day (`12:00:00` is `0.5`). A typed value keeps its type through a plain reference: `=A1` of a date cell is still a date and shows its short form (for example `26-Nov-26`), and `=A1+1` adds one day to the serial. A `.xlsx` workbook in the 1904 date system is converted to the same serials, so the same calendar day loads as the same value (research R14).
+- **Typed cells keep their type on save.** Percentages keep their ratio (`0.25` is written as `25%`), and a currency keeps its code.
 
 ---
 
@@ -94,6 +96,10 @@ Because `proto123-model` uses sparse storage:
 - **Same-sheet range reference:** `[.A1:.C10]`.
 - **Cross-sheet reference:** `[Sheet2.B4]` or `['Budget 2026'.B4]` (single-quoted when the sheet name contains spaces or special characters, with internal `'` doubled as `''`).
 - **String literals** inside OpenFormula use double quotes (`"text"`), with embedded `"` escaped as `""`.
+- **Protected formulas (FR-054).** An `of:` formula that uses syntax outside the language (the union `~` and intersection operators, inline arrays, named expressions, external references) is kept as its original text, is saved back unchanged, and shows `#NAME?` until the syntax is supported. Formulas in another namespace, and `of:` text that is not valid OpenFormula, load as their cached value and are counted in the load warning.
+
+### 5.4 Comparison Order for Mixed Types
+Comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`) between values of different types follow one fixed order: **Number < Text < Boolean** (`formula-grammar.md`). Two numbers compare by value. Two texts compare ignoring case. Two Booleans compare with `FALSE < TRUE`. An empty cell is `0` against a number and `""` against text, and two empty cells are equal. So `="a">1` is `TRUE` and `=TRUE>"z"` is `FALSE`.
 
 ### 5.2 Error Literals
 Error values follow OASIS OpenFormula conventions and MUST propagate cleanly without panics or silent fallback to `0`:
@@ -129,9 +135,9 @@ When loading an existing `.ods` and saving it back:
 
 Because `proto123-ods` runs directly on untrusted remote URLs and local user files, inside WebAssembly and in the native terminal app:
 
-- **Decompression Bomb Limit:** Enforce a strict maximum uncompressed byte budget per XML entry and per archive (configurable, default 64 MiB for browser WASM).
-- **XML Depth & Entity Guards:** Reject deeply nested XML (default max depth 128) and forbid external DTD/XXE expansion (`quick-xml` does not expand external entities).
-- **Coordinate Bounds:** Clamp/reject references exceeding ODF/modern sheet bounds (`1,048,576` rows × `16,384` columns) with a typed `OdsError::CoordinateOutOfBounds`, never integer overflow or panic.
+- **Read limits (FR-030, `ReadLimits`):** A file is rejected with a typed error naming the limit when it exceeds any of these defaults: input size 64 MiB; total decompressed size of the package parts read 256 MiB, counted while decompressing; XML nesting depth 128; 256 sheets; 1,000,000 populated cells per workbook; 32,767 characters per text value (FR-063). Empty repeats past the grid edge are ignored without allocation, and no input can cause an abort, unbounded recursion, or a hang.
+- **XML Depth & Entity Guards:** Reject deeply nested XML (max depth 128) and refuse document type definitions and entities, so nothing external is expanded (`doctype-entity.ods` is refused as `Package(Xml(Doctype))`).
+- **Coordinate Bounds:** Repeats past the grid edge are ignored, and populated cells outside the grid (`1,048,576` rows × `16,384` columns) are rejected with a typed error, never integer overflow or panic.
 - **Invalid UTF-8 / Truncated ZIPs:** Always return structured `Result<Workbook, OdsError>`.
 
 ---
@@ -140,11 +146,49 @@ Because `proto123-ods` runs directly on untrusted remote URLs and local user fil
 
 Every PR touching `proto123-ods`, `proto123-formula`, or `proto123-value` MUST pass `cargo xtask ods-conformance`, which verifies:
 
-1. **ZIP Structure Validator (`proto123-testkit`):** Asserts `mimetype` is Entry #0, `STORED`, no extra fields, exact bytes, and `META-INF/manifest.xml` lists every archive part.
-2. **XML & Namespace Validator:** Confirms well-formed XML, `office:version="1.3"`, and valid `of:=` formula prefixes.
-3. **Round-Trip Invariant Suite (`corpus/valid/`):** `Workbook -> write_ods -> read_ods -> recalc` matches all cell values, types, and canonical formulas.
-4. **Hostile Corpus Sweep (`corpus/hostile/`):** Truncated ZIPs, compressed `mimetype`, wrong entry order, cyclic formulas, and extreme repeated-row counts fail cleanly with zero panics.
-5. **Import Round-Trip:** `.xlsx`/`.csv` fixtures in `corpus/valid/` import, save as `.ods`, re-read, and recalculate with matching values, types, and sheets.
+The command runs six steps in process and reports every failure as `ods-conformance: <fixture>: <rule>`. Exit 0 means every step passed, 1 means a rule failed, and 2 means `corpus/` is missing.
+
+1. **Freshness:** every binary fixture matches a fresh build of its source in `corpus/src/` (the same check as `cargo xtask corpus --check`).
+2. **Provenance (FR-048):** every fixture in `corpus/valid/` and `corpus/hostile/` has a row in `ATTRIBUTION.md`, and every row names an existing file.
+3. **Writer rules (FR-023):** every valid fixture and three generated workbooks (empty, every value type, and two far-corner cells, which must stay under 20 KB) are written and checked with the ZIP and XML validator in `proto123-testkit`. `mimetype` is the first entry, `STORED`, with no extra field and the exact bytes; the four required parts are well-formed; the manifest lists exactly the other parts; each root declares `office:version="1.3"`; each formula starts with `of:=`. Writing twice gives identical bytes (FR-028).
+4. **Round trip (FR-029):** each fixture with an `.expect` file loads as the file says (every populated cell, its display value, and the load warning), is saved, is read again, is recalculated, and still has the same cells. Numbers are compared bit for bit.
+5. **Import (SC-011, SC-013):** `.xlsx`, `.csv`, and `.tsv` fixtures are checked the same way as step 4; they are saved as `.ods` first.
+6. **Hostile sweep (FR-030, SC-003):** every file in `corpus/hostile/` is loaded through the engine's detection path (`files::decode`) on its own thread with a two-second deadline. Its outcome must match its `EXPECT` line: a refusal names the error, and an `ok-*` line checks the loaded cells. A file that is not a ZIP package under a package name is refused before the reader runs, and is judged as the reader's `Package(NotZip)`.
+
+`cargo xtask ci` runs `corpus --check` and `ods-conformance` after the tests. The `.github/workflows/` change that runs them in CI is a separate infrastructure PR (AGENTS rule 18).
+
+### 8.1 Refused Files
+A file that cannot be opened is refused with a status message that names the file, and the open document does not change (FR-058). The messages are the catalog's `StatusLoad*` entries:
+
+| Content | Message (`{name}` is the file name) |
+|---|---|
+| Legacy binary spreadsheet (`.xls`) | `{name} is a binary workbook and cannot be opened` |
+| Macro-enabled workbook (`.xlsm`) | `{name} is a macro-enabled workbook and cannot be opened` |
+| Binary workbook (`.xlsb`) | `{name} is a binary workbook and cannot be opened` |
+| Encrypted package | `{name} is encrypted and cannot be opened` |
+| Strict OOXML workbook | `{name} is a strict OOXML workbook, which cannot be opened` |
+| ZIP package of another type (for example a text document named `.ods`) | `{name} is not a spreadsheet` |
+| Content that is not a package under a package name | `{name} is not a valid spreadsheet package` |
+
+### 8.2 Left-Out Content Warning
+When a file has content the slice does not model, the load succeeds for the supported content and shows one warning naming each kind left out, saying that saving will not include it (FR-022). The same warning counts formulas kept as protected text and formulas kept as their values. The kinds, and their triggers in `.ods` (ods-mapping §5), are:
+
+| Kind | Trigger |
+|---|---|
+| number formats | a value cell whose effective style has a data style |
+| cell formatting | a cell style with text, cell, or paragraph properties other than alignment |
+| rich text formatting | a span, link, or note inside a cell's text |
+| merged cells | a cell spanning more than one row or column |
+| comments | an annotation |
+| drawings and charts | shapes, frames, or drawing elements inside a table |
+| hidden rows, columns, or sheets | a row or column whose visibility is not `visible`, or a hidden table |
+| row heights | a row style with optimal row height turned off |
+| named ranges | named expressions with children |
+| other sheet content | content validations, database ranges, pivot tables, DDE links, label ranges, protected sheets, print ranges, conditional formats |
+| calculation settings | a null date other than `1899-12-30` |
+| currency codes | a currency that is not a three-letter code |
+
+`.xlsx` adds chart and dialog sheets (skipped), column widths, and defined names, and `.csv` adds formulas that could not be read (kept as text).
 
 ---
 

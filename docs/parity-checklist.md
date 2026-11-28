@@ -1,6 +1,6 @@
 # Proto123 Command & Input Parity Checklist
 
-> **Last updated:** 2026-11-25 · **Verified by:** `cargo xtask menu-commands` (Spec 001 hand-updated matrix; `cargo xtask parity` lands in Spec 002)
+> **Last updated:** 2026-11-27 · **Verified by:** `cargo xtask menu-commands` (hand-updated matrix; `cargo xtask parity` does not exist yet, research R26)
 > **Policy Reference:** `AGENTS.md` Rules 14 & 22 · `.specify/memory/constitution.md` Principle III
 
 Every state-mutating action in **Proto123** MUST be registered as a typed `CommandId` in `proto123-engine`. This checklist tracks parity across **Keyboard**, **Mouse**, **Slash Command Bar (`/`)**, and **Headless CLI** so no interaction path lags behind or becomes unreachable.
@@ -56,6 +56,8 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `edit.redo` | Reapply undone `proto123-ops` delta | `Ctrl+Y` | Click `/Edit/Redo` | `/Edit/Redo` | Spec 002 | `[x]` |
 | `file.newWorkbook` | Reset workbook (confirm if non-empty) | `/ F N` | Click `/File/New` + `[Yes]`/`[No]` | `/File/New` | Spec 002 | `[x]` |
 | `file.loadUrl` | Load a spreadsheet from a web address (asks first with unsaved changes; web resolves against the page and allows same-origin only unless the site opts in) | `/ F L` | Click `/File/Load URL` | `/File/Load URL` | Spec 002 | `[x]` |
+| `file.save` | Save the workbook as `.ods` (native: write to the path; web: download, or `onSaveOds` when configured); asks before overwriting an existing file | `Ctrl+S` / `/ F S` | Click `/File/Save` | `/File/Save` | Spec 002 | `[x]` |
+| `file.open` | Open a spreadsheet file (`.ods`, `.xlsx`, `.csv`, `.tsv`); asks first with unsaved changes | `Ctrl+O` / `/ F O` | Click `/File/Open` | `/File/Open` | Spec 002 | `[x]` |
 | `file.pushServer` | Send the workbook's `.ods` bytes to the configured Push Server destination (web: `onSaveOds`; native: `--push-url`); refused while another load or push is pending | `/ F P` | Click `/File/Push Server` | `/File/Push Server` | Spec 002 | `[x]` |
 | `app.quit` | Quit the native app (asks first with unsaved changes; refused while a save is being written) | `Ctrl+Q` (native only) | Click `/File/Quit` (native only) | `/File/Quit` (native only) | Spec 002 | `[x]` |
 | `view.cycleTheme` | Cycle built-in themes (`high-contrast`, `console16`, `mono`) | `/ V T` | Click `/View/Theme` | `/View/Theme` | `N/A` | `[x]` |
@@ -77,7 +79,7 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `prompt.input` | Type into active prompt field | Printable key in `DIALOG` | `N/A` | `N/A` | `N/A` | `[x]` |
 | `prompt.caret` | Move caret / edit prompt text | `Left`/`Right`/`Home`/`End`/`Backspace`/`Delete` | `N/A` | `N/A` | `N/A` | `[x]` |
 | `prompt.caretAt` | Move a text prompt caret to the clicked character, clamped to the text end | `N/A` | Click in text field | `N/A` | `N/A` | `[x]` |
-| `prompt.openText` | Open a single-line text prompt (`TextKind`) | `N/A` | `N/A` | `N/A` | `N/A` | `[ ]` (no entry point until US1) |
+| `prompt.openText` | Open a single-line text prompt (`TextKind`: `SavePath`, `OpenPath`, `Url`, `SheetName`) | `Ctrl+O`, `Ctrl+S`, `Enter` on a rename | Click `Worksheet/Rename` target (tab double-click) | `/File/Open`, `/File/Save`, `/File/Load URL`, `/Worksheet/Rename` | `N/A` | `[x]` |
 | `prompt.submit` | Submit active dialog prompt | `Enter` | Click `[OK]` / `[Yes]` | `N/A` | `N/A` | `[x]` |
 | `prompt.cancel` | Cancel active dialog prompt | `Esc` | Click `[Cancel]` / `[No]` | `N/A` | `N/A` | `[x]` |
 | `prompt.focus` | Focus a dialog button | `Tab` / `Left` / `Right` | Hover button | `N/A` | `N/A` | `[x]` |
@@ -96,3 +98,18 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `sheet.select` | Activate the sheet at a tab index | `N/A` | Click tab / click scroll marker (nearest hidden sheet) | `N/A` | Spec 002 | `[x]` |
 | `sheet.rename` | Rename the active sheet through a prefilled prompt (formulas follow) | `N/A` | Double-click tab | `/Worksheet/Rename` | Spec 002 | `[x]` |
 | `sheet.hover` | Highlight the tab or `[+]` under the pointer | `N/A` | Pointer move over the tab bar | `N/A` | `N/A` | `[x]` |
+
+---
+
+## 6. Host I/O Results (`io.*`)
+
+These commands carry results from the host back into the core (a file read, a write, a push, a picker cancel). A user never invokes them directly, so the input columns are `N/A`; the host reports them through the effect protocol.
+
+| CommandId | Description | Keyboard | Mouse | `/` Menu | Headless CLI | Status |
+|---|---|---|---|---|---|---|
+| `io.loaded` | A host read finished: the core decodes it and loads the workbook | `N/A` | `N/A` | `N/A` | `N/A` | `[x]` |
+| `io.failed` | A host read, write, or push failed: the core shows a diagnostic | `N/A` | `N/A` | `N/A` | `N/A` | `[x]` |
+| `io.written` | A host write finished: the core clears the unsaved mark | `N/A` | `N/A` | `N/A` | `N/A` | `[x]` |
+| `io.pushed` | A push finished | `N/A` | `N/A` | `N/A` | `N/A` | `[x]` |
+| `io.pickerCancelled` | The host's file picker was dismissed | `N/A` | `N/A` | `N/A` | `N/A` | `[x]` |
+| `io.cancel` | The user cancelled a pending load | `Esc` while loading | `N/A` | `N/A` | `N/A` | `[x]` |

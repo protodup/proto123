@@ -1,0 +1,23 @@
+# Expected result of operators.ods after recalculation: every FR-052 operator and literal (FR-047).
+sheets Ops
+cell Ops!A1 number 6
+cell Ops!A2 number 4
+cell Ops!A3 formula "=A1+A2" -> number 10
+cell Ops!A4 formula "=A1-A2" -> number 2
+cell Ops!A5 formula "=A1*A2" -> number 24
+cell Ops!A6 formula "=A1/A2" -> number 1.5
+cell Ops!A7 formula "=A2^2" -> number 16
+cell Ops!A8 formula "=\"a\"&\"b\"" -> text "ab"
+cell Ops!A9 formula "=A1=6" -> bool TRUE
+cell Ops!A10 formula "=A1<>A2" -> bool TRUE
+cell Ops!A11 formula "=A2<A1" -> bool TRUE
+cell Ops!A12 formula "=A1>=A2" -> bool TRUE
+cell Ops!A13 formula "=A2<=3" -> bool FALSE
+cell Ops!A14 formula "=50%" -> number 0.5
+cell Ops!A15 formula "=-A1" -> number -6
+cell Ops!A16 formula "=TRUE" -> bool TRUE
+cell Ops!A17 formula "=A1/0" -> error #DIV/0!
+cell Ops!A18 formula "=\"a\"\"b\"" -> text "a\"b"
+cell Ops!A19 formula "=(1+2)*3" -> number 9
+cell Ops!A20 formula "=A1+A2*2" -> number 14
+cell Ops!A21 formula "=A1&A2" -> text "64"

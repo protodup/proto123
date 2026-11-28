@@ -1,0 +1,17 @@
+# Expected result of multi-sheet-types.ods after load (FR-047: every value type and alignment).
+sheets Values, Dates, Notes
+cell Values!A1 text left "Item"
+cell Values!B1 text right "Amount"
+cell Values!C1 text center "Status"
+cell Values!A2 number 1.5
+cell Values!B2 number 1200
+cell Values!C2 bool TRUE
+cell Values!A3 typed percent 0.25
+cell Values!B3 bool FALSE
+cell Dates!A1 typed date 2026-11-26
+cell Dates!A2 typed datetime 2026-11-26T12:00
+cell Dates!A3 typed time 0.5
+cell Notes!A1 text left "left"
+cell Notes!B1 text right "right"
+cell Notes!C1 text center "centre"
+cell Notes!A2 number 7

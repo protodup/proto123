@@ -50,6 +50,18 @@ Every `.ods`, `.xlsx`, and `.csv` file under `corpus/valid/` and `corpus/hostile
 | `corpus/valid/xlsx-1904.xlsx.expect` | Expected cells of `xlsx-1904.xlsx` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 | `corpus/valid/xlsx-untranslatable.xlsx` | Array, structured, external, and named formulas and one with no stored value | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 | `corpus/valid/xlsx-untranslatable.xlsx.expect` | Expected cells and warning of `xlsx-untranslatable.xlsx` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/multi-sheet-types.ods` | Three sheets with every value type (number, text in each alignment, Boolean, percentage, date, date-time, time) written from the OpenDocument 1.3 specification | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/multi-sheet-types.ods.expect` | Expected cells and warning of `multi-sheet-types.ods` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/references.ods` | Same-sheet, cross-sheet, quoted-name, absolute-sheet, and across-sheet range formulas written from the OpenFormula reference syntax | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/references.ods.expect` | Expected cells and recalculated values of `references.ods` | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/sparse-corners.ods` | One cell in the first position and one at the far corner `XFD1048576`, with no cells between | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/sparse-corners.ods.expect` | Expected cells of `sparse-corners.ods` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/empty.ods` | A workbook with one sheet and no populated cells | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/empty.ods.expect` | Expected result of `empty.ods` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/operators.ods` | Every OpenFormula operator and literal the language supports (arithmetic, text, comparison, percent, unary minus, parentheses, string escapes), written from the OpenFormula specification | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/operators.ods.expect` | Expected recalculated values of `operators.ods` | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/unsupported-content.ods` | One trigger for each left-out kind of ods-mapping §5, a protected formula, and a formula in another namespace with its cached value | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/unsupported-content.ods.expect` | Expected result of `unsupported-content.ods`, including its load warning | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 
 ### 3.2 Golden Test Outputs (`crates/proto123-ods/tests/it/golden/`)
 

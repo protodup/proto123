@@ -1,0 +1,4 @@
+# Expected result of sparse-corners.ods: the first cell and the far corner, nothing between (FR-047).
+sheets Corners
+cell Corners!A1 number 1
+cell Corners!XFD1048576 number 9

@@ -1,0 +1,2 @@
+# Expected result of empty.ods: one sheet with no populated cells and no warning (FR-047).
+sheets Sheet1

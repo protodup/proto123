@@ -133,6 +133,7 @@ Phase 0 output. Every open question from the Technical Context is resolved here.
 ## R22 — WebAssembly size
 
 - **Baseline** (measured 2026-11-26 with `cargo xtask wasm` on `main` at `bb6a5f4`, before any change): `dist/proto123-wasm-…_bg.wasm` is 357,050 bytes raw and 167,304 bytes gzip (level 9). The native `proto123-term` release binary (`cargo build --release -p proto123-term`) is 1,235,560 bytes. The final task measures again (SC-010).
+- **After Spec 002** (T132, measured 2026-11-27 with `cargo xtask wasm` at the T126–T139 working tree, `release-wasm` profile): `dist/proto123-wasm-…_bg.wasm` is 713,009 bytes raw (+355,959, +99.7%) and 326,352 bytes gzip level 9 (+159,048 over the baseline, about +155 KiB). **This exceeds the +150 KiB ceiling by about 5 KB**, so a `twiggy top` breakdown and justification must be added before merge. The breakdown is not in this note yet: `cargo install twiggy` was refused by the sandbox's permission check during T132, so it was not run.
 - **Expected increase**: roughly +200–300 KB raw, +80–120 KB gzip: `miniz_oxide` inflate and deflate, `quick-xml`, `chrono` (`NaiveDate` only), and the three codecs. No change is expected from the URL module or the formula extensions. The plan accepts up to **+150 KiB gzip**. A larger increase must be explained in the PR (for example, with `twiggy top`) before merge.
 - **Justification**: Constitution Principle IV (`.ods` is the native format) and Principle V (`.xlsx` and `.csv` input on the web) require these codecs in the browser. There is no server to do it.
 

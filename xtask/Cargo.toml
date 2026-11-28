@@ -11,6 +11,12 @@ workspace = true
 
 [dependencies]
 proto123-engine = { path = "../crates/proto123-engine" }
+proto123-calc = { path = "../crates/proto123-calc" }
+proto123-coord = { path = "../crates/proto123-coord" }
+proto123-formula = { path = "../crates/proto123-formula" }
+proto123-model = { path = "../crates/proto123-model" }
+proto123-package = { path = "../crates/proto123-package" }
+proto123-value = { path = "../crates/proto123-value" }
 proto123-testkit = { path = "../crates/proto123-testkit" }
 cargo_metadata = { workspace = true }
 flate2 = { workspace = true }

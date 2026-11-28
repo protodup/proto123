@@ -677,6 +677,11 @@ fn left_out_kinds(report: &LoadReport) -> Vec<StringKey> {
     kinds
 }
 
+/// The catalog label of a left-out kind, as the load warning shows it.
+pub fn left_out_label(kind: LeftOut) -> &'static str {
+    crate::strings::text(left_out_key(kind))
+}
+
 fn left_out_key(kind: LeftOut) -> StringKey {
     match kind {
         LeftOut::NumberFormats => StringKey::LeftOutNumberFormats,

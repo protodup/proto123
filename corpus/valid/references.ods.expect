@@ -1,0 +1,13 @@
+# Expected result of references.ods after load and recalculation (FR-047: every reference form).
+sheets Income, 'Costs 2026', Summary
+cell Income!A1 number 1
+cell Income!A2 number 2
+cell Income!A3 number 3
+cell Income!B1 formula "=SUM(A1:A3)" -> number 6
+cell Income!B2 formula "=A1*10" -> number 10
+cell 'Costs 2026'!A1 number 100
+cell 'Costs 2026'!B1 formula "=A1+1" -> number 101
+cell Summary!A1 formula "='Costs 2026'!A1" -> number 100
+cell Summary!A2 formula "=SUM(Income!A1:A3)" -> number 6
+cell Summary!A3 formula "=SUM('Costs 2026'!A1:B1)" -> number 201
+cell Summary!A4 formula "=$Income!A2" -> number 2

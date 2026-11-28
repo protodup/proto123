@@ -960,6 +960,7 @@ version = "0.1.0"
 dependencies = [
  "crc32fast",
  "miniz_oxide",
+ "proto123-calc",
  "proto123-coord",
  "proto123-engine",
  "proto123-model",
@@ -1872,8 +1873,14 @@ version = "0.1.0"
 dependencies = [
  "cargo_metadata",
  "flate2",
+ "proto123-calc",
+ "proto123-coord",
  "proto123-engine",
+ "proto123-formula",
+ "proto123-model",
+ "proto123-package",
  "proto123-testkit",
+ "proto123-value",
 ]
 
 [[package]]

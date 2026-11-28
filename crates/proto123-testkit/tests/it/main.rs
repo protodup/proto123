@@ -1,4 +1,6 @@
 #[cfg(test)]
+mod expect;
+#[cfg(test)]
 mod fake_host;
 #[cfg(test)]
 mod odf;

@@ -87,9 +87,9 @@ warning left-out "comments, merged cells" protected 1 values 0 csv-unparsed 0
 ```
 
 - `cell` kinds: `number`, `text left|right|center`, `bool TRUE|FALSE`, `formula` (with its
-  canonical text and `-> number|text|bool|error` for the shown value), `typed date|datetime|time|percent`
+  canonical text and `-> number|text|bool|error` for the shown value), `typed date|datetime|time|percent|currency`
   (a date or date-time is its ISO 8601 text; a time or percent is its number of days or its
-  ratio), and `protected` (its `of:` source text).
+  ratio, and a currency is its number with no code kept), and `protected` (its `of:` source text).
 - The `warning` line is optional. When it is omitted, the load must report nothing: no left-out
   content, no protected formulas, no values kept, no unparsed CSV formulas.
 - `warning left-out ""` lists no left-out kinds, and its counts still apply.

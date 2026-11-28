@@ -2,20 +2,22 @@
 
 > **Last reviewed:** 2026-11-24 · **Last updated:** 2026-11-24 · **Change:** aligned with constitution v1.1.0 (native terminal target, Ratatui + Ratzilla/crossterm, mouse on both targets, `.xlsx`/`.csv` import-only) · **Target:** OASIS ODF 1.3 (ISO/IEC 26300) + Classic Keyboard-First / Mouse-Enabled TUI Ergonomics
 
-## Current state (2026-11-25 — Spec 001 Foundational MVP)
+## Current state (2026-11-27 — Spec 002 ODS, CSV, and Multi-Sheet I/O)
 
-What exists on the `001-foundational-mvp` branch today. The numbered sections below are the foundational design plan; as implementation progresses, update this summary first—where the code differs from the original plan, this summary wins.
+What exists on the `002-ods-csv-multisheet-io` branch today. The numbered sections below are the design plan; where the code differs from the plan, this summary wins.
 
 - **Built crates (`L0`–`L6`, Support, Tooling):**
-  - **L0:** `proto123-coord`, `proto123-value`, `proto123-theme` (including `CapabilityProfile::detect`, `high-contrast`, `console16`, `mono`, and WCAG contrast math).
-  - **L1:** `proto123-model` (1 sparse sheet in this slice), `proto123-formula` (Pratt parser, OpenFormula-precedence evaluator for `+ - * / ^` and `SUM`/`AVERAGE`/`MIN`/`MAX`/`COUNT`, `shifted`/`remap`/`remap_move`).
-  - **L2:** `proto123-calc` (iterative BFS + Kahn DAG recalculation, `#CIRC!` detection), `proto123-ops` (`CellDelta`, `Erase`/`Copy`/`Move`, `UndoStack`).
-  - **L4:** `proto123-engine` (`Session`, `READY`/`VALUE`/`LABEL`/`EDIT`/`POINT`/`MENU`/`DIALOG`, `CommandId` registry, `menu_catalog.rs`, `strings.rs`, `announce.rs`).
-  - **L5:** `proto123-tui` (Ratatui `render()`, `LayoutMap`, `CellMetrics` + `pixel_to_cell`, `InputMapper` for keyboard + mouse).
-  - **L6:** `apps/proto123-wasm` + `web/` (thin JS host forwarding raw events, Ratzilla `CanvasBackend` used **strictly for drawing**, single `<canvas>` + single `#live` ARIA live region), `apps/proto123-term` (crossterm event loop, `TerminalGuard` + panic hook, SGR mouse capture, capability profile detection + `--theme`/`--glyphs` overrides).
-  - **Support & Tooling:** `proto123-testkit` (shared US1–US5 scenario suite replayed through both targets' translations), `xtask/` (`layers`, `menu-commands`, `wasm`, `docker-check`, `ci`), `Dockerfile` + `docker/nginx.conf`, `.github/workflows/ci.yml`.
-- **Allowed same-layer edges:** `proto123-model -> proto123-formula` (L1) and `proto123-ops -> proto123-calc` (L2); enforced acyclic by Cargo and validated by `cargo xtask layers`.
-- **Deferred to Spec 002+:** L3 file codecs (`proto123-ods`, `proto123-xlsx`, `proto123-csv`), `apps/proto123-cli`, `corpus/` fixtures, `xtask ods-conformance` / `xtask parity`, multi-sheet tabs, dates (`chrono`), and remote URL loading / `PUT`/`POST` hooks.
+  - **L0:** `proto123-coord` (addresses, ranges, sheet ids), `proto123-value` (values, typed numbers, ISO 8601 and serial conversion through `chrono`), `proto123-theme` (palettes, metrics, contrast math).
+  - **L1:** `proto123-model` (sparse sheets, tabs, workbook metadata and limits), `proto123-formula` (parser, OpenFormula printer and reader, evaluator with strings, `&`, comparisons, postfix `%`, and any function name; unsupported syntax is kept as protected text).
+  - **L2:** `proto123-calc` (`CalcBook`: dependency graph, recalculation in dependency order, `#CIRC!` detection), `proto123-ops` (`CellDelta`, `Erase`/`Copy`/`Move`, `UndoStack`).
+  - **L3:** `proto123-package` (ZIP reading and writing, read limits, guarded XML reader), `proto123-ods` (`.ods` reader and writer, ODF 1.3 writer rules, left-out detection), `proto123-xlsx` (`.xlsx` import only, values, shared strings, formulas, 1904 dates), `proto123-csv` (RFC 4180 CSV and TSV import only).
+  - **L4:** `proto123-engine` (`Session`, `READY`/`VALUE`/`LABEL`/`EDIT`/`POINT`/`MENU`/`DIALOG` modes, `CommandId` registry, `menu_catalog.rs`, `strings.rs`, the host effect protocol in `io.rs`, `files.rs` for detection and decoding, `Document` for the open file and its name).
+  - **L5:** `proto123-tui` (Ratatui `render()`, `LayoutMap` with the sheet tab bar, `CellMetrics` and `pixel_to_cell`, `InputMapper` for keyboard, mouse, and wheel).
+  - **L6:** `apps/proto123-wasm` + `web/` (thin JS host: raw events, one `<canvas>`, one live region, `fetch`, download, and the `onSaveOds` hook; the core decides what to load), `apps/proto123-term` (crossterm event loop, mouse capture, local file open and save, HTTP loading and the `--push-url` hook, capability profile detection).
+  - **Support & Tooling:** `proto123-testkit` (scenario suite replayed through both targets' translations; `zipbuild` for hostile fixtures; `odf` package validator; `expect` for the corpus `.expect` files), `xtask/` (`layers`, `corpus` and `corpus --check`, `ods-conformance`, `menu-commands`, `wasm`, `docker-check`, `ci`), `Dockerfile` + `docker/nginx.conf`, `.github/workflows/ci.yml`.
+- **Corpus:** `corpus/src/` holds the reviewable sources of binary fixtures; `corpus/valid/` and `corpus/hostile/` hold the built fixtures, their `.expect` files, and `EXPECT`. Provenance is in `ATTRIBUTION.md`.
+- **Allowed same-layer edges:** `proto123-model -> proto123-formula` (L1), `proto123-ops -> proto123-calc` (L2), and `proto123-ods`, `proto123-xlsx`, `proto123-csv` each depend on `proto123-package` (L3); enforced acyclic by Cargo and validated by `cargo xtask layers`.
+- **Not yet built:** `apps/proto123-cli` (the headless CLI), `cargo xtask parity` (the matrix in `docs/parity-checklist.md` is hand-maintained), and formula functions beyond the Tier 1 set in `docs/odf-conformance.md` §5.3.
 
 ---
 

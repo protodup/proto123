@@ -1,6 +1,7 @@
 //! Shared test support: a key-script DSL, the scenario runner that feeds raw events through
 //! `InputMapper` and `Session::dispatch` (the same path both apps use), and the scenario suite.
 
+pub mod expect;
 pub mod fake_host;
 pub mod odf;
 pub mod scenarios;

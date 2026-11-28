@@ -35,8 +35,10 @@ https://yoursite.example/sheets/?file=/data/budget-2026.ods
 
 On startup, the thin web host:
 1. Instantiates `proto123_wasm_bg.wasm` via `WebAssembly.instantiateStreaming`.
-2. Executes `fetch(fileUrl)` -> `response.arrayBuffer()` -> `new Uint8Array(buffer)`.
-3. Passes the bytes straight into `proto123_wasm::load_bytes(bytes, name)`, where Rust detects `.ods`, `.xlsx`, or `.csv`, recalculates the DAG, and renders frame 1 on the `<canvas>`. A failed fetch or unreadable file is reported in the status bar and never replaces the current workbook.
+2. Passes the page address and the configured `initialFileUrl` to the core, which decides what to load: `?file=` first, then `initialFileUrl`. The core decides, and the host only fetches. Each `?file=` address that is not on the page's origin is refused unless `allowCrossOriginFiles` is `true`.
+3. Executes `fetch(fileUrl)` -> `response.arrayBuffer()` -> `new Uint8Array(buffer)` and returns the bytes to the core. The core detects the format (`.ods`, `.xlsx`, `.csv`, or `.tsv`), loads the workbook, recalculates it, and renders the first frame on the `<canvas>`.
+
+A failed fetch or an unreadable file is reported in the status bar and never replaces the current workbook. Refused addresses and files are reported the same way. See `contracts/wasm-bridge.md` §4 in the Spec 002 folder for the full sequence.
 
 ### Option B — JavaScript Configuration Hook (`window.PROTO123_CONFIG`)
 
@@ -51,10 +53,8 @@ To embed Proto123 inside an existing page or configure server-side saving (`PUT`
     // Restrict remote ?file= URLs to same-origin paths for safety (recommended)
     allowCrossOriginFiles: false,
 
-    // Optional default theme token ("classic-dark" | "classic-blue" | "amber" | "high-contrast-light")
-    theme: "classic-dark",
-
-    // Optional async hook invoked by /File/Push Server (file.pushServer); a rejection is shown as the failure
+    // Optional async hook invoked by File → Push Server (file.pushServer). Its promise is awaited;
+    // a rejection is shown in the status bar as the failure. Without it, Push Server is not offered.
     onSaveOds: async (odsBytes, filename) => {
       const response = await fetch(`/api/sheets/${encodeURIComponent(filename)}`, {
         method: "PUT",
@@ -73,7 +73,9 @@ To embed Proto123 inside an existing page or configure server-side saving (`PUT`
 </script>
 ```
 
-> **Local Download Always Available:** Even without `onSaveOds`, `/File/Save ODS` (`Ctrl+S`) serializes the `.ods` archive in WASM memory and triggers an instant browser download (`Blob` + `<a download>`).
+> **Other fields are ignored.** The page's configuration takes only the three fields above. A theme is not configured from the page in this version.
+>
+> **Local Download Always Available:** Even without `onSaveOds`, `File → Save` (`Ctrl+S`) serializes the `.ods` archive in WASM memory and triggers an instant browser download (`Blob` + `<a download>`).
 
 ---
 

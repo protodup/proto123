@@ -13,6 +13,8 @@ mod files;
 #[cfg(test)]
 mod io;
 #[cfg(test)]
+mod io_perf;
+#[cfg(test)]
 mod load;
 #[cfg(test)]
 mod menu;

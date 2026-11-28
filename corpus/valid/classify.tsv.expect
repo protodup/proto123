@@ -29,10 +29,10 @@ cell classify!B3 number 0
 cell classify!B4 number 0.5
 cell classify!B5 number -3.25
 cell classify!B6 text left "007"
-cell classify!B7 typed percent 25%
+cell classify!B7 typed percent 0.25
 cell classify!B8 typed date 2026-11-27
 cell classify!B9 typed datetime 2026-11-27T10:30
-cell classify!B10 typed time 10:30
+cell classify!B10 typed time 0.4375
 cell classify!B11 bool TRUE
 cell classify!B12 bool FALSE
 cell classify!B13 formula "=B2+B3*2" -> number 42

@@ -80,7 +80,10 @@ Run the full verification gate or targeted checks via `cargo xtask`:
 
 ```sh
 cargo test --workspace            # run all unit, integration, and doc tests
-cargo xtask ci                    # fmt, clippy, layers, menu-commands, test --workspace, wasm
+cargo xtask ci                    # fmt, clippy, layers, menu-commands, test --workspace, corpus --check, ods-conformance, wasm
+cargo xtask corpus                # rebuild every binary fixture in corpus/valid and corpus/hostile from corpus/src/
+cargo xtask corpus --check        # exit 1 and name each fixture whose committed bytes differ
+cargo xtask ods-conformance       # ODF 1.3 writer rules, provenance, round-trips, imports, and the hostile sweep
 cargo xtask layers                # verify L0-L6 unidirectional dependency graph (xtask/src/layers.rs)
 cargo xtask menu-commands         # verify every '/' menu entry resolves to a live CommandId
 cargo xtask wasm                  # compile wasm32-unknown-unknown + trunk release + gzip size report
@@ -89,7 +92,7 @@ cargo xtask docker-check          # verify multi-stage Dockerfile and applicatio
 cargo test -p proto123-engine --test panic_hunt -- --ignored   # hostile-input sweep
 ```
 
-*(Deferred to Spec 002+: `cargo xtask ods-conformance`, `cargo xtask parity`, `cargo xtask stats`, `cargo xtask test`.)*
+*(Deferred: `cargo xtask parity`, `cargo xtask stats`, `cargo xtask test`. The parity matrix is maintained by hand in `docs/parity-checklist.md`.)*
 
 ### Build Profile Tuning
 
@@ -173,8 +176,9 @@ Instead:
 
 `corpus/` stores clean-room `.ods` fixtures and hostile-input archives:
 
-- `corpus/valid/` — minimal, formula-heavy, multi-sheet, date/currency, and repeated-column/row `.ods` files, plus `.xlsx`/`.csv` import fixtures, all created clean-room.
-- `corpus/hostile/` — truncated ZIPs, wrong `mimetype` compression/order, cyclic references, extreme coordinates, and invalid UTF-8/XML inputs used by panic sweeps.
+- `corpus/valid/` — `.ods` files with every value type and alignment across three sheets, every reference form, the far corner of the grid, an empty workbook, every OpenFormula operator, and one trigger for each left-out kind; plus `.xlsx` import fixtures and `.csv`/`.tsv` files. Each has an `.expect` file that says what a load must show.
+- `corpus/hostile/` — truncated ZIPs, wrong `mimetype` compression/order, cyclic references, extreme coordinates, invalid UTF-8/XML, and damaged or limit-breaking `.xlsx` and `.xls` inputs. `EXPECT` names the outcome each must produce.
+- `corpus/src/` — the reviewable sources (package parts and `build.txt`/`gen.txt`) that `cargo xtask corpus` builds into `corpus/valid/` and `corpus/hostile/`. Edit a source, rebuild, and commit both (see `corpus/README.md`).
 
 Run the conformance suite:
 

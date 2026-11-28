@@ -13,14 +13,14 @@ Proto123 divides the character grid `(cols, rows)`—the `<canvas>` grid derived
 
 ```text
 Row 0:  [A1] (G) =SUM(B1:B10)                                            [READY]
-Row 1:  File  Edit  Range  Worksheet  View  Help          (visible in MENU mode)
+Row 1:  File  Edit  Range  Worksheet  View                   (visible in MENU mode)
 Row 2:  Open, save, fetch remote URL, or export .ods      (submenu hint / desc )
         ┌─────┬──────────┬──────────┬──────────┬──────────┬──────────┐
 Row 3:  │     │    A     │    B     │    C     │    D     │    E     │
 Row 4:  │   1 │   120.00 │    45.50 │          │          │          │
 ...     │   2 │    80.00 │    12.00 │          │          │          │
         └─────┴──────────┴──────────┴──────────┴──────────┴──────────┘
-Row N-1: [Sheet1] [Sheet2] [+]   |  SUM=257.50  COUNT=4  |  / Menu · F1 Help
+Row N-1: [Sheet1] [Sheet2] [+]   |  SUM=257.50  COUNT=4  |  / Menu
 ```
 
 - **Row 0 — Control / Formula Line:**
@@ -28,7 +28,7 @@ Row N-1: [Sheet1] [Sheet2] [+]   |  SUM=257.50  COUNT=4  |  / Menu · F1 Help
   - Right: Mode badge (`READY`, `VALUE`, `LABEL`, `EDIT`, `POINT`, `MENU`, `DIALOG`, `CALC`, `ERROR`).
   - Clicking Row 0 enters `EDIT` mode and places the text caret at the clicked character column; clicking `[A1]` opens `nav.gotoCell`.
 - **Rows 1–2 — Slash Command Bar (Context Area):**
-  - In `READY` mode: displays a compact clickable root bar (`[/] File  Edit  Range  Worksheet  View  Help`) on Row 1 so mouse users can click any menu directly without pressing `/` first, while Row 2 shows a subtle live summary or remains collapsed for extra grid rows (configurable).
+  - In `READY` mode: displays a compact clickable root bar (`[/] File  Edit  Range  Worksheet  View`) on Row 1 so mouse users can click any menu directly without pressing `/` first, while Row 2 shows a subtle live summary or remains collapsed for extra grid rows (configurable).
   - In `MENU` mode: Row 1 shows the active menu level's options with highlighted active/hovered item; Row 2 shows either the next submenu preview or a concise description of the highlighted command.
 - **Rows 3 .. N-2 — Grid Viewport:**
   - Column letter headers (`A`, `B`, ..., `AA`, ...) and row number gutter (`1`, `2`, ..., `1048576`).
@@ -90,6 +90,9 @@ Every feature MUST be 100% reachable by keyboard with zero focus traps, on both 
 | `READY` | `Delete` | `range.erase` (`Backspace` is intentionally unbound in `READY`) |
 | `READY` | `/` | `menu.open` (Slash Command Bar) |
 | `READY` | `Ctrl+Z` / `Ctrl+Y` | `edit.undo` / `edit.redo` |
+| `READY` | `Ctrl+O` | `file.open`: opens the Open prompt (`OpenPath`); with unsaved changes it asks first |
+| `READY` | `Ctrl+S` | `file.save`: saves the workbook as `.ods` (asks before overwriting an existing file on native) |
+| `READY` | `Ctrl+PgUp` / `Ctrl+PgDn` | `sheet.previous` / `sheet.next` (stops at the first or last sheet) |
 | `READY` (native) | `Ctrl+Q` | Quit `proto123-term` and restore terminal state |
 | `VALUE` / `LABEL` | `Enter` / `Tab` / `Shift+Tab` | `cell.commitEdit` and move |
 | `VALUE` / `LABEL` | `Arrow Keys` (not pointing) | `cell.commitEdit` and move 1 cell in arrow direction |
@@ -109,7 +112,9 @@ Every feature MUST be 100% reachable by keyboard with zero focus traps, on both 
 | `MENU` | `Esc` | `menu.back` (up one level or exit to `READY`) |
 | `DIALOG` | `Enter` / `Esc` / `Tab` / typing / arrows | `prompt.submit` / `prompt.cancel` / `prompt.focus` / `prompt.input` / `point.setReference` |
 
-*(No `Ctrl+C`/`Ctrl+X`/`Ctrl+V` clipboard bindings exist in Spec 001; Copy and Move run via `/Range Copy` and `/Range Move`.)*
+| `DIALOG` (`Save`, `Open`, `Load URL`, sheet rename) | `Enter` / `Esc` / typing / `Left` / `Right` / `Home` / `End` / `Backspace` / `Delete` | `prompt.submit` / `prompt.cancel` / `prompt.input` / `prompt.caret` |
+
+Every shortcut above also has a `/` menu entry (`File Open` = `Ctrl+O`, `File Save` = `Ctrl+S`, `Worksheet Previous` = `Ctrl+PgUp`, `Worksheet Next` = `Ctrl+PgDn`, `File Quit` = `Ctrl+Q`), so the Linux console keeps every command. The `Ctrl+C`/`Ctrl+X`/`Ctrl+V` clipboard bindings do not exist; Copy and Move run via `/Range Copy` and `/Range Move`.
 
 ---
 
@@ -148,18 +153,24 @@ Every feature MUST be 100% reachable by keyboard with zero focus traps, on both 
 
 ### 4.3 Formula Bar & Sheet Tabs
 - **Formula Bar Click:** Focuses `EDIT` mode and positions the caret at the exact character column clicked.
-- **Sheet Tab Click:** Switches active worksheet (`nav.switchSheet`).
-- **Sheet Tab Double-Click:** Opens rename dialog (`sheet.renameSheet`).
-- **`[+]` Tab Click:** Appends a new blank worksheet (`sheet.addSheet`).
+- **Sheet Tab Hover:** Highlights the tab or `[+]` under the pointer (`sheet.hover`).
+- **Sheet Tab Click:** Switches active worksheet (`sheet.select`). A click on a scroll marker at the edge of a tab bar that hides sheets selects the nearest hidden sheet.
+- **Sheet Tab Double-Click:** Opens the rename prompt (`sheet.rename`; formulas that name the sheet follow).
+- **`[+]` Tab Click:** Appends the smallest unused `SheetN` and activates it (`sheet.add`; refused at 256 sheets).
 
 ---
 
 ## 5. Slash Command Bar (`/`) Hierarchy
 
-All labels follow [`docs/feature-names.md`](feature-names.md), use unique single-letter triggers per level, and map to registered `CommandId`s checked by `cargo xtask menu-commands` (Spec 001 exact tree):
+All labels follow [`docs/feature-names.md`](feature-names.md), use unique single-letter triggers per level, and map to registered `CommandId`s checked by `cargo xtask menu-commands` (the Spec 002 tree; `File Quit` appears on the native target only):
 
 - **`File`** (`F`)
-  - `New` (`N`) -> `file.newWorkbook`
+  - `New` (`N`) -> `file.newWorkbook` (asks first when the workbook has content)
+  - `Open` (`O`) -> `file.open` (opens the Open prompt; `Ctrl+O`)
+  - `Load URL` (`L`) -> `file.loadUrl` (opens the Load URL prompt)
+  - `Save` (`S`) -> `file.save` (`Ctrl+S`)
+  - `Push Server` (`P`) -> `file.pushServer` (configured destination only)
+  - `Quit` (`Q`) -> `app.quit` (native only; `Ctrl+Q`)
 - **`Edit`** (`E`)
   - `Undo` (`U`) -> `edit.undo`
   - `Redo` (`R`) -> `edit.redo`
@@ -167,8 +178,15 @@ All labels follow [`docs/feature-names.md`](feature-names.md), use unique single
   - `Erase` (`E`) -> `range.erase`
   - `Copy` (`C`) -> `range.copy`
   - `Move` (`M`) -> `range.move`
+- **`Worksheet`** (`W`)
+  - `Add` (`A`) -> `sheet.add`
+  - `Rename` (`R`) -> `sheet.rename` (opens the rename prompt)
+  - `Next` (`N`) -> `sheet.next` (`Ctrl+PgDn`)
+  - `Previous` (`P`) -> `sheet.previous` (`Ctrl+PgUp`)
 - **`View`** (`V`)
   - `Theme` (`T`) -> `view.cycleTheme`
+
+Prompts that a menu item or shortcut opens are single-line text prompts (`Save`, `Open`, `Load URL`, `Rename`) and two-button confirmations (`[Yes]`/`[No]`, default `[No]`) for discarding unsaved changes, overwriting a file, or quitting.
 
 ---
 

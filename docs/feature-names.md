@@ -54,14 +54,15 @@ The top-right mode badge MUST use these exact uppercase tokens (and mirror them 
 
 ## 4. Canonical Menu Top-Level Labels
 
-Top-level entries in `menu_catalog.rs` SHOULD stay concise (one word, unique first letter for single-key access, and full mouse hover/click targets). Spec 001 ships the foundational tree:
+Top-level entries in `menu_catalog.rs` SHOULD stay concise (one word, unique first letter for single-key access, and full mouse hover/click targets). The current tree (Spec 002):
 
-- `File` — New
+- `File` — New, Open, Load URL, Save, Push Server (web), Quit (native)
 - `Edit` — Undo, Redo
 - `Range` — Erase, Copy, Move
+- `Worksheet` — Add, Rename, Next, Previous
 - `View` — Theme
 
-*(Later specs add `Worksheet`, `Help`, and file/format submenus.)*
+Format names in menus, prompts, and status text are factual descriptions of the file type, not product names: `.ods` (OpenDocument spreadsheet, read and written), `.xlsx` (Office Open XML workbook, read only), `.csv` and `.tsv` (delimited text, read only). `Help` is not a top-level entry yet.
 
 ---
 
