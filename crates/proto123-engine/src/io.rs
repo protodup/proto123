@@ -14,7 +14,7 @@ pub const MAX_TOKEN: u64 = (1 << 53) - 1;
 pub const MAX_INPUT_BYTES: u64 = 64 * 1024 * 1024;
 
 /// File types the web picker offers (contract §2).
-pub const PICKER_ACCEPT: &str = ".ods,.xlsx,.csv,.tsv,.tab";
+pub const PICKER_ACCEPT: &str = ".ods,.csv,.tsv,.tab";
 
 /// Milliseconds since the Unix epoch, UTC, from the host clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

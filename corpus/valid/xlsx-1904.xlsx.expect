@@ -1,7 +1,0 @@
-# Expected result of xlsx-1904.xlsx after load: the 1904 date system maps to the same calendar days
-# (research R14).
-sheets Dates
-cell Dates!A1 typed date 1904-01-01
-cell Dates!B1 formula "=A2-A1" -> number 1
-cell Dates!A2 typed date 1904-01-02
-cell Dates!A3 typed date 1906-09-27

@@ -13,12 +13,8 @@ pub enum LeftOut {
     MergedCells,
     Comments,
     DrawingsAndCharts,
-    /// A chart or dialog sheet in a `.xlsx` workbook, which is skipped (contract §2).
-    ChartOrDialogSheets,
     HiddenContent,
     RowHeights,
-    /// `.xlsx` column widths, which the slice does not model (contract §6).
-    ColumnWidths,
     NamedRanges,
     OtherSheetContent,
     CalculationSettings,

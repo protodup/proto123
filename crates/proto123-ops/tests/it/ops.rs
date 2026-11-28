@@ -1,7 +1,7 @@
 use proto123_calc::{CalcBook, FIRST_SHEET};
 use proto123_coord::SheetId;
 use proto123_coord::{CellAddr, CellRange, RefAddr};
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::{Alignment, CellContent};
 use proto123_model::{Workbook, Worksheet};
 use proto123_ops::Op;
@@ -20,7 +20,7 @@ fn num(n: f64) -> CellContent {
 }
 
 fn form(body: &str) -> CellContent {
-    CellContent::Formula(Formula::parse(body, Flavour::Canonical).unwrap())
+    CellContent::Formula(Formula::parse(body).unwrap())
 }
 
 fn apply_op(calc: &mut CalcBook, op: Op) {

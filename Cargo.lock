@@ -882,7 +882,6 @@ dependencies = [
  "proto123-theme",
  "proto123-tui",
  "proto123-value",
- "proto123-xlsx",
  "ratatui",
 ]
 
@@ -1010,18 +1009,6 @@ dependencies = [
  "ratatui",
  "ratzilla",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "proto123-xlsx"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "proto123-coord",
- "proto123-formula",
- "proto123-model",
- "proto123-package",
- "proto123-value",
 ]
 
 [[package]]

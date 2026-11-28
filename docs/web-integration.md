@@ -1,6 +1,6 @@
 # Web Integration & Self-Hosting Guide
 
-This guide explains how to deploy the **web target** of **Proto123** on a personal static website or via Docker, load `.ods` / `.xlsx` / `.csv` files directly from your server, configure required HTTP MIME types, and optionally persist edits back to your server.
+This guide explains how to deploy the **web target** of **Proto123** on a personal static website or via Docker, load `.ods` / `.csv` files directly from your server, configure required HTTP MIME types, and optionally persist edits back to your server.
 
 > The native terminal app (`proto123-term`) needs no web server: it opens local files or HTTP(S) URLs directly and saves to the local filesystem. See [`docs/development.md`](development.md).
 
@@ -14,7 +14,7 @@ Building the web application (`trunk build --release`) produces a self-contained
 dist/
 ├─ index.html                     # Minimal host page (<canvas> + single ARIA live region)
 ├─ proto123_wasm.js             # Thin wasm-bindgen loader & input forwarder
-├─ proto123_wasm_bg.wasm        # Optimized Rust engine + Ratatui/Ratzilla TUI + ODF 1.3 codec + .xlsx/.csv importers
+├─ proto123_wasm_bg.wasm        # Optimized Rust engine + Ratatui/Ratzilla TUI + ODF 1.3 codec + .csv importer
 ├─ style.css                      # Minimal fullscreen canvas reset & focus ring
 └─ fonts/                         # Optional static .woff2 monospace font (never inside .wasm)
 ```
@@ -36,7 +36,7 @@ https://yoursite.example/sheets/?file=/data/budget-2026.ods
 On startup, the thin web host:
 1. Instantiates `proto123_wasm_bg.wasm` via `WebAssembly.instantiateStreaming`.
 2. Passes the page address and the configured `initialFileUrl` to the core, which decides what to load: `?file=` first, then `initialFileUrl`. The core decides, and the host only fetches. Each `?file=` address that is not on the page's origin is refused unless `allowCrossOriginFiles` is `true`.
-3. Executes `fetch(fileUrl)` -> `response.arrayBuffer()` -> `new Uint8Array(buffer)` and returns the bytes to the core. The core detects the format (`.ods`, `.xlsx`, `.csv`, or `.tsv`), loads the workbook, recalculates it, and renders the first frame on the `<canvas>`.
+3. Executes `fetch(fileUrl)` -> `response.arrayBuffer()` -> `new Uint8Array(buffer)` and returns the bytes to the core. The core detects the format (`.ods`, `.csv`, or `.tsv`), loads the workbook, recalculates it, and renders the first frame on the `<canvas>`.
 
 A failed fetch or an unreadable file is reported in the status bar and never replaces the current workbook. Refused addresses and files are reported the same way. See `contracts/wasm-bridge.md` §4 in the Spec 002 folder for the full sequence.
 
@@ -87,7 +87,6 @@ To enable streaming WebAssembly compilation (instant startup) and clean `.ods` d
 |---|---|---|
 | `.wasm` | `application/wasm` | Required by `WebAssembly.instantiateStreaming()` |
 | `.ods` | `application/vnd.oasis.opendocument.spreadsheet` | Standard OASIS ODF 1.3 MIME type |
-| `.xlsx` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | Only if you serve `.xlsx` files for import |
 | `.csv` | `text/csv` | Only if you serve `.csv` files for import |
 | `.woff2` | `font/woff2` | Optional static monospace font |
 

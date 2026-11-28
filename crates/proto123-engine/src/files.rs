@@ -9,8 +9,7 @@ use chrono::DateTime;
 use proto123_csv::{CsvError, Delimiter};
 use proto123_model::{CellContent, Workbook};
 use proto123_ods::{OdsError, SaveMeta, read_ods, write_ods};
-use proto123_package::{Budget, LoadReport, Loaded, Package, ReadLimits};
-use proto123_xlsx::{XlsxError, read_xlsx};
+use proto123_package::{LoadReport, Loaded, Package, ReadLimits};
 
 /// Media type of the `.ods` package (contracts/ods-mapping.md §1).
 pub const ODS_MIME: &str = "application/vnd.oasis.opendocument.spreadsheet";
@@ -18,7 +17,8 @@ const GENERATOR: &str = concat!("Proto123/", env!("CARGO_PKG_VERSION"));
 /// The signature of a compound (OLE2) file, which legacy and encrypted workbooks use.
 const COMPOUND_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 /// Extensions that name a package format. A file under one of them that is not a package is
-/// corrupt, not text (research R18).
+/// corrupt, not text (research R18). The spreadsheet formats Proto123 does not read stay listed, so
+/// a damaged one is refused rather than parsed as CSV.
 const PACKAGE_EXTENSIONS: &[&str] = &["ods", "ots", "odt", "xlsx", "xlsm", "xlsb", "xls"];
 
 /// What a file's bytes say it is (research R18). Decided from content first; the name only
@@ -27,13 +27,7 @@ const PACKAGE_EXTENSIONS: &[&str] = &["ods", "ots", "odt", "xlsx", "xlsm", "xlsb
 pub enum Kind {
     /// A package with a `mimetype` entry. The `.ods` reader checks its media type.
     Ods,
-    /// An OOXML workbook (`.xlsx`), in the transitional or the strict variant.
-    Xlsx,
-    /// A macro-enabled OOXML workbook (`.xlsm`).
-    MacroXlsx,
-    /// A binary OOXML workbook (`.xlsb`).
-    BinaryXlsx,
-    /// A ZIP package that is neither ODF nor OOXML.
+    /// A ZIP package that is not ODF.
     OtherZip,
     /// A compound file with the `EncryptedPackage` stream.
     Encrypted,
@@ -53,8 +47,6 @@ pub enum FileError {
     Ods(OdsError),
     /// A CSV or TSV file rejected at a line (FR-063).
     Csv(CsvError),
-    /// An `.xlsx` workbook that cannot be read (FR-055 to FR-058).
-    Xlsx(XlsxError),
 }
 
 /// A decoded file: the workbook, its load report, and the format it was read from.
@@ -100,38 +92,20 @@ pub fn detect(name: &str, bytes: &[u8]) -> Kind {
     }
 }
 
-/// A ZIP is ODF when it has `mimetype`, OOXML when it has `[Content_Types].xml` whose main part
-/// has a workbook content type, and otherwise an unsupported package. A ZIP that cannot be
-/// opened goes to the `.ods` reader, which reports the exact package rule it broke.
+/// A ZIP is ODF when it has `mimetype`. Any other ZIP is a format Proto123 does not read. A ZIP
+/// that cannot be opened goes to the `.ods` reader, which reports the exact package rule it broke.
 fn detect_zip(bytes: &[u8]) -> Kind {
-    let limits = ReadLimits::default();
-    let Ok(package) = Package::open(bytes, &limits) else {
+    let Ok(package) = Package::open(bytes, &ReadLimits::default()) else {
         return Kind::Ods;
     };
-    let names: Vec<&str> = package.names().collect();
-    if names.contains(&"mimetype") {
-        return Kind::Ods;
-    }
-    if !names.contains(&"[Content_Types].xml") {
-        return Kind::OtherZip;
-    }
-    let mut budget = Budget::new(limits.decompressed_bytes);
-    let Ok(types) = package.read("[Content_Types].xml", &mut budget) else {
-        return Kind::OtherZip;
-    };
-    let types = String::from_utf8_lossy(&types);
-    if types.contains("sheet.binary.macroEnabled.main") {
-        Kind::BinaryXlsx
-    } else if types.contains("macroEnabled.main+xml") {
-        Kind::MacroXlsx
-    } else if types.contains("spreadsheetml.sheet.main+xml") {
-        Kind::Xlsx
+    if package.names().any(|name| name == "mimetype") {
+        Kind::Ods
     } else {
         Kind::OtherZip
     }
 }
 
-/// Reads a loaded file by its content: `.ods`, `.xlsx`, and CSV or TSV. The other kinds are
+/// Reads a loaded file by its content: `.ods`, and CSV or TSV. The other kinds are
 /// `Unsupported` (FR-058).
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
     match detect(name, bytes) {
@@ -147,18 +121,6 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
                 workbook,
                 report,
                 format: SourceFormat::Ods,
-            })
-        }
-        Kind::Xlsx => {
-            let Loaded {
-                mut workbook,
-                report,
-            } = read_xlsx(bytes, &ReadLimits::default()).map_err(FileError::Xlsx)?;
-            normalize_formula_spans(&mut workbook);
-            Ok(Decoded {
-                workbook,
-                report,
-                format: SourceFormat::Xlsx,
             })
         }
         other => Err(FileError::Unsupported(other)),

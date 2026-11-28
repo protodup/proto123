@@ -1,13 +1,11 @@
-use proto123_formula::{Expr, Flavour, Formula, ParseErrorKind, SheetRef, SheetSpan};
+use proto123_formula::{Expr, Formula, ParseErrorKind, SheetRef, SheetSpan};
 
 fn canon(body: &str) -> String {
-    Formula::parse(body, Flavour::Canonical)
-        .expect("parses")
-        .canonical
+    Formula::parse(body).expect("parses").canonical
 }
 
 fn parse(body: &str) -> Result<Formula, proto123_formula::ParseError> {
-    Formula::parse(body, Flavour::Canonical)
+    Formula::parse(body)
 }
 
 #[test]

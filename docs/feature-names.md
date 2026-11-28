@@ -62,7 +62,7 @@ Top-level entries in `menu_catalog.rs` SHOULD stay concise (one word, unique fir
 - `Worksheet` — Add, Rename, Next, Previous
 - `View` — Theme
 
-Format names in menus, prompts, and status text are factual descriptions of the file type, not product names: `.ods` (OpenDocument spreadsheet, read and written), `.xlsx` (Office Open XML workbook, read only), `.csv` and `.tsv` (delimited text, read only). `Help` is not a top-level entry yet.
+Format names in menus, prompts, and status text are factual descriptions of the file type, not product names: `.ods` (OpenDocument spreadsheet, read and written), `.csv` and `.tsv` (delimited text, read only). `Help` is not a top-level entry yet.
 
 ---
 

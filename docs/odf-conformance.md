@@ -1,12 +1,12 @@
 # Proto123 ODF 1.3 Conformance Specification
 
 > **Standard Target:** OASIS OpenDocument Format (ODF) 1.3 / ISO/IEC 26300 (Parts 2, 3, and 4 — Packages, OpenDocument Schema, and Recalculated Formula / OpenFormula)
-> **Owning Crates:** `proto123-ods` (L3), `proto123-xlsx` and `proto123-csv` (L3, import only), `proto123-formula` (L1), `proto123-value` (L0)
+> **Owning Crates:** `proto123-ods` (L3), `proto123-csv` (L3, import only), `proto123-formula` (L1), `proto123-value` (L0)
 > **Automated Gate:** `cargo xtask ods-conformance`
 
 This document defines the exact structural, XML, OpenFormula, and security invariants that **Proto123** MUST uphold so every generated `.ods` file opens cleanly without repair prompts, formula loss, or semantic drift in LibreOffice Calc, Collabora, and other ODF-compliant suites.
 
-**Output is always `.ods`.** `.xlsx` and `.csv` are accepted as input only (see Section 9); Proto123 never writes them.
+**Output is always `.ods`.** `.csv` is accepted as input only (see Section 9); Proto123 never writes it.
 
 ---
 
@@ -72,7 +72,7 @@ Every populated `<table:table-cell>` MUST carry both the machine-readable ODF va
 
 - Non-finite IEEE-754 numbers (`NaN`, `±Inf`) MUST NEVER be serialized as raw `office:value="NaN"` or `"inf"`; they MUST evaluate to `#NUM!` or `#DIV/0!` before serialization.
 - Date/time conversions MUST use `chrono`—never hand-rolled calendar arithmetic.
-- **Typed values in formulas.** Dates are day serial numbers counted from the ODF null date `1899-12-30`; times are fractions of a day (`12:00:00` is `0.5`). A typed value keeps its type through a plain reference: `=A1` of a date cell is still a date and shows its short form (for example `26-Nov-26`), and `=A1+1` adds one day to the serial. A `.xlsx` workbook in the 1904 date system is converted to the same serials, so the same calendar day loads as the same value (research R14).
+- **Typed values in formulas.** Dates are day serial numbers counted from the ODF null date `1899-12-30`; times are fractions of a day (`12:00:00` is `0.5`). A typed value keeps its type through a plain reference: `=A1` of a date cell is still a date and shows its short form (for example `26-Nov-26`), and `=A1+1` adds one day to the serial.
 - **Typed cells keep their type on save.** Percentages keep their ratio (`0.25` is written as `25%`), and a currency keeps its code.
 
 ---
@@ -152,7 +152,7 @@ The command runs six steps in process and reports every failure as `ods-conforma
 2. **Provenance (FR-048):** every fixture in `corpus/valid/` and `corpus/hostile/` has a row in `ATTRIBUTION.md`, and every row names an existing file.
 3. **Writer rules (FR-023):** every valid fixture and three generated workbooks (empty, every value type, and two far-corner cells, which must stay under 20 KB) are written and checked with the ZIP and XML validator in `proto123-testkit`. `mimetype` is the first entry, `STORED`, with no extra field and the exact bytes; the four required parts are well-formed; the manifest lists exactly the other parts; each root declares `office:version="1.3"`; each formula starts with `of:=`. Writing twice gives identical bytes (FR-028).
 4. **Round trip (FR-029):** each fixture with an `.expect` file loads as the file says (every populated cell, its display value, and the load warning), is saved, is read again, is recalculated, and still has the same cells. Numbers are compared bit for bit.
-5. **Import (SC-011, SC-013):** `.xlsx`, `.csv`, and `.tsv` fixtures are checked the same way as step 4; they are saved as `.ods` first.
+5. **Import (SC-011, SC-013):** `.csv` and `.tsv` fixtures are checked the same way as step 4; they are saved as `.ods` first.
 6. **Hostile sweep (FR-030, SC-003):** every file in `corpus/hostile/` is loaded through the engine's detection path (`files::decode`) on its own thread with a two-second deadline. Its outcome must match its `EXPECT` line: a refusal names the error, and an `ok-*` line checks the loaded cells. A file that is not a ZIP package under a package name is refused before the reader runs, and is judged as the reader's `Package(NotZip)`.
 
 `cargo xtask ci` runs `corpus --check` and `ods-conformance` after the tests. The `.github/workflows/` change that runs them in CI is a separate infrastructure PR (AGENTS rule 18).
@@ -163,10 +163,7 @@ A file that cannot be opened is refused with a status message that names the fil
 | Content | Message (`{name}` is the file name) |
 |---|---|
 | Legacy binary spreadsheet (`.xls`) | `{name} is a binary workbook and cannot be opened` |
-| Macro-enabled workbook (`.xlsm`) | `{name} is a macro-enabled workbook and cannot be opened` |
-| Binary workbook (`.xlsb`) | `{name} is a binary workbook and cannot be opened` |
 | Encrypted package | `{name} is encrypted and cannot be opened` |
-| Strict OOXML workbook | `{name} is a strict OOXML workbook, which cannot be opened` |
 | ZIP package of another type (for example a text document named `.ods`) | `{name} is not a spreadsheet` |
 | Content that is not a package under a package name | `{name} is not a valid spreadsheet package` |
 
@@ -188,13 +185,11 @@ When a file has content the slice does not model, the load succeeds for the supp
 | calculation settings | a null date other than `1899-12-30` |
 | currency codes | a currency that is not a three-letter code |
 
-`.xlsx` adds chart and dialog sheets (skipped), column widths, and defined names, and `.csv` adds formulas that could not be read (kept as text).
+`.csv` adds formulas that could not be read (kept as text).
 
 ---
 
-## 9. Import-Only Formats (`.xlsx`, `.csv`)
+## 9. Import-Only Format (`.csv`)
 
-- **`.xlsx` (`proto123-xlsx`):** Reads sheets, typed values (number, string, boolean, date), and formulas, translating formulas to the canonical AST so they save as OpenFormula. A formula that cannot be translated keeps its cached value and raises an explicit import diagnostic—never a silent substitution.
 - **`.csv` (`proto123-csv`):** Reads RFC 4180 CSV/TSV into the active or a new sheet, with delimiter and encoding guards.
-- **Same safety guards:** zip-bomb limits, XML depth limits, coordinate bounds, and typed errors apply to `.xlsx` exactly as to `.ods`.
 - **Saving:** an imported workbook is always saved as ODF 1.3 `.ods`.

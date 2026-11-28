@@ -57,7 +57,6 @@ pub enum StringKey {
     StatusLoadedWithWarning,
     StatusCrossOriginRefused,
     StatusLoadNotPackage,
-    StatusLoadStrictWorkbook,
     StatusCsvUnterminatedQuote,
     StatusCsvInvalidUtf8,
     StatusCsvTooManyRows,
@@ -66,7 +65,6 @@ pub enum StringKey {
     StatusCsvTooManyCells,
     StatusCsvInputTooLarge,
     LeftOutCsvUnparsed,
-    StatusLoadMacroWorkbook,
     StatusLoadBinaryWorkbook,
     DiagUrlMalformed,
     DiagUrlScheme,
@@ -76,8 +74,6 @@ pub enum StringKey {
     LeftOutMergedCells,
     LeftOutComments,
     LeftOutDrawings,
-    LeftOutChartSheets,
-    LeftOutColumnWidths,
     LeftOutHidden,
     LeftOutRowHeights,
     LeftOutNamedRanges,
@@ -222,9 +218,6 @@ pub fn text(key: StringKey) -> &'static str {
             "This site does not allow loading files from other origins"
         }
         StringKey::StatusLoadNotPackage => "{name} is not a valid spreadsheet package",
-        StringKey::StatusLoadStrictWorkbook => {
-            "{name} is a strict OOXML workbook, which cannot be opened"
-        }
         StringKey::StatusCsvUnterminatedQuote => {
             "{name}: the quoted field that starts on line {line} is never closed"
         }
@@ -243,9 +236,6 @@ pub fn text(key: StringKey) -> &'static str {
         }
         StringKey::StatusCsvInputTooLarge => "{name} is larger than a load can read",
         StringKey::LeftOutCsvUnparsed => "formulas that could not be read, kept as text",
-        StringKey::StatusLoadMacroWorkbook => {
-            "{name} is a macro-enabled workbook and cannot be opened"
-        }
         StringKey::StatusLoadBinaryWorkbook => "{name} is a binary workbook and cannot be opened",
         StringKey::DiagUrlMalformed => "Enter a full address that starts with https:// or http://",
         StringKey::DiagUrlScheme => "Only http:// and https:// addresses can be loaded",
@@ -255,8 +245,6 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::LeftOutMergedCells => "merged cells",
         StringKey::LeftOutComments => "comments",
         StringKey::LeftOutDrawings => "drawings and charts",
-        StringKey::LeftOutChartSheets => "chart or dialog sheets",
-        StringKey::LeftOutColumnWidths => "column widths",
         StringKey::LeftOutHidden => "hidden rows, columns, or sheets",
         StringKey::LeftOutRowHeights => "row heights",
         StringKey::LeftOutNamedRanges => "named ranges",

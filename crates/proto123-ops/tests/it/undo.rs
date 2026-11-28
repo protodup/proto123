@@ -1,6 +1,6 @@
 use proto123_calc::{CalcBook, FIRST_SHEET};
 use proto123_coord::{CellAddr, CellRange, RefAddr};
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::{Alignment, CellContent};
 use proto123_ops::{Op, Step, UndoStack};
 
@@ -88,7 +88,7 @@ fn hundred_random_mutating_ops_undo_and_redo_to_exact_snapshots() {
                 Op::SetCell {
                     addr: a,
                     content: Some(CellContent::Formula(
-                        Formula::parse(&format!("{target}+1"), Flavour::Canonical).unwrap(),
+                        Formula::parse(&format!("{target}+1")).unwrap(),
                     )),
                 }
             }
@@ -142,9 +142,7 @@ fn undo_and_redo_restore_every_sheet_a_step_touched() {
         (
             income,
             addr("A1"),
-            Some(CellContent::Formula(
-                Formula::parse("Costs!A1*2", Flavour::Canonical).unwrap(),
-            )),
+            Some(CellContent::Formula(Formula::parse("Costs!A1*2").unwrap())),
         ),
     ]);
     let before_move = calc.workbook().clone();

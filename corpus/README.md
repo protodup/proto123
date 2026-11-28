@@ -1,6 +1,6 @@
 # Proto123 fixture corpus
 
-Clean-room test fixtures for the `.ods`, `.xlsx`, and CSV/TSV readers. Every fixture here is
+Clean-room test fixtures for the `.ods` and CSV/TSV readers. Every fixture here is
 original work, released under MIT OR Apache-2.0, and has a row in
 [`ATTRIBUTION.md`](../ATTRIBUTION.md) (FR-048).
 

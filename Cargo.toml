@@ -13,7 +13,6 @@ members = [
     "crates/proto123-testkit",
     "crates/proto123-package",
     "crates/proto123-ods",
-    "crates/proto123-xlsx",
     "crates/proto123-csv",
     "apps/proto123-wasm",
     "apps/proto123-term",

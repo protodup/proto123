@@ -67,9 +67,9 @@ fn the_real_corpus_passes_every_step() {
     let report = run(&repo(), &Hooks::standard());
     assert!(!report.missing_corpus);
     assert!(report.failures.is_empty(), "{:#?}", report.failures);
-    assert_eq!(report.valid, 12);
-    assert_eq!(report.hostile, 31);
-    assert_eq!(report.writer_checks, 30);
+    assert_eq!(report.valid, 8);
+    assert_eq!(report.hostile, 23);
+    assert_eq!(report.writer_checks, 22);
 }
 
 #[test]

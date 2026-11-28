@@ -2,9 +2,9 @@
 //! text, and the canonical parser builds the AST, so both grammars share one parser and one
 //! set of precedence rules. Constructs the language has no AST form for are `Unsupported`.
 
+use crate::Formula;
 use crate::ast::{Expr, same_name};
 use crate::print::{canonical_sheet, print_of as print_body};
-use crate::{Flavour, Formula};
 use proto123_coord::{RefAddr, RefSyntax};
 
 /// Why an OpenFormula body was not read into the language.
@@ -40,7 +40,7 @@ const ERROR_TOKENS: [&str; 5] = ["#REF!", "#DIV/0!", "#NAME?", "#VALUE!", "#CIRC
 /// Reads an OpenFormula body (the text after `of:=`).
 pub fn parse_of(body: &str) -> Result<Expr, OfError> {
     let canonical = translate(body)?;
-    Formula::parse(&canonical, Flavour::Canonical)
+    Formula::parse(&canonical)
         .map(|f| f.expr)
         .map_err(|_| OfError::Syntax)
 }

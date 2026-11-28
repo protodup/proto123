@@ -1,7 +1,7 @@
 //! FR-031 classification of one non-empty field, in the order of contracts/csv-import.md §2.
 //! Quoting never changes the result, because the field text is already unquoted.
 
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::{Alignment, CellContent, left_label_prefix};
 use proto123_value::{
     NumKind, TypedNumber, parse_clock_time, parse_iso_date, parse_iso_datetime, parse_plain_number,
@@ -10,7 +10,7 @@ use proto123_value::{
 /// The content of `field`, and whether it is a `=` formula that did not parse (kept as text).
 pub(crate) fn classify(field: &str) -> (CellContent, bool) {
     if let Some(body) = field.strip_prefix('=') {
-        return match Formula::parse(body, Flavour::Canonical) {
+        return match Formula::parse(body) {
             Ok(formula) => (CellContent::Formula(formula), false),
             Err(_) => (label(field), true),
         };

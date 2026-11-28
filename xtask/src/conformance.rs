@@ -217,7 +217,7 @@ fn generated() -> Vec<(String, Workbook)> {
 
     let mut types = Workbook::new();
     let typed = TypedNumber::new(NumKind::Date, 46_353.0);
-    let formula = proto123_formula::Formula::parse("A1+1", proto123_formula::Flavour::Canonical);
+    let formula = proto123_formula::Formula::parse("A1+1");
     let protected = proto123_formula::ProtectedFormula::new("of:=[.A1]~[.B1]".to_owned());
     let cells = [
         ((0, 0), Some(CellContent::Number(1.5))),
@@ -478,11 +478,7 @@ fn first_sheet_value(book: &CalcBook, address: &str) -> Option<Value> {
 fn error_outcome(error: &FileError) -> String {
     match error {
         FileError::Ods(error) => format!("{error:?}"),
-        FileError::Xlsx(error) => format!("{error:?}"),
         FileError::Csv(error) => format!("{:?} line {}", error.kind, error.line),
-        // The `.xlsm` kind is reported as the xlsx reader names it (`MacroEnabled`), as the
-        // `.xlsx` sweep in `proto123-xlsx` does.
-        FileError::Unsupported(files::Kind::MacroXlsx) => "Unsupported(MacroEnabled)".to_owned(),
         // A file that claims a package format but is not a ZIP is refused before the reader runs;
         // its outcome is the reader's `NotZip` (`EXPECT`, contracts/corpus-and-xtask.md §4).
         FileError::Unsupported(files::Kind::NotPackage) => "Package(NotZip)".to_owned(),

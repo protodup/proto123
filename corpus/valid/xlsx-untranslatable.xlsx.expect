@@ -1,9 +1,0 @@
-# Expected result of xlsx-untranslatable.xlsx: five formulas with no Proto123 form keep their
-# stored values, and an untranslatable formula with no stored value shows #NAME? (FR-056).
-sheets Data
-cell Data!A1 number 1
-cell Data!A2 number 7
-cell Data!A3 number 3
-cell Data!A4 number 8
-cell Data!A5 formula "=#NAME?" -> error #NAME?
-warning left-out "" protected 0 values 5 csv-unparsed 0

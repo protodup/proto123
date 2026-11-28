@@ -268,30 +268,6 @@ fn corrupt_unsupported_and_mismatched_files_show_their_reason_and_change_nothing
             StringKey::StatusLoadUnsupported,
         ),
         (
-            "book.xlsx",
-            zip(&[(
-                "[Content_Types].xml",
-                br#"<Types><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#,
-            )]),
-            StringKey::StatusLoadDamaged,
-        ),
-        (
-            "macro.xlsm",
-            zip(&[(
-                "[Content_Types].xml",
-                br#"<Types><Override ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/></Types>"#,
-            )]),
-            StringKey::StatusLoadMacroWorkbook,
-        ),
-        (
-            "book.xlsb",
-            zip(&[(
-                "[Content_Types].xml",
-                br#"<Types><Override ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/></Types>"#,
-            )]),
-            StringKey::StatusLoadBinaryWorkbook,
-        ),
-        (
             "locked.xls",
             compound("EncryptedPackage"),
             StringKey::StatusLoadEncrypted,
@@ -330,14 +306,14 @@ fn corrupt_unsupported_and_mismatched_files_show_their_reason_and_change_nothing
 
 #[test]
 fn a_package_is_chosen_by_its_content_not_its_name() {
-    // An `.ods` package named `.xlsx` loads as a spreadsheet.
+    // An `.ods` package named `.txt` loads as a spreadsheet.
     let mut s = session();
     s.dispatch(Command::FileOpen);
     s.dispatch(Command::PromptOpenText {
         kind: proto123_engine::TextKind::OpenPath,
         initial: String::new(),
     });
-    type_prompt(&mut s, "wrong-name.xlsx");
+    type_prompt(&mut s, "wrong-name.txt");
     s.dispatch(Command::PromptSubmit);
     let token = match effects(&mut s).as_slice() {
         [Effect::ReadFile { token, .. }] => *token,
@@ -345,9 +321,9 @@ fn a_package_is_chosen_by_its_content_not_its_name() {
     };
     s.dispatch(Command::IoLoaded {
         token,
-        name: "wrong-name.xlsx".to_owned(),
+        name: "wrong-name.txt".to_owned(),
         bytes: budget_bytes(42.0),
-        resolved: Some("/home/user/wrong-name.xlsx".to_owned()),
+        resolved: Some("/home/user/wrong-name.txt".to_owned()),
     });
     assert_eq!(status_key(&s), Some(StringKey::StatusLoaded));
     assert_eq!(s.document().name, "wrong-name");

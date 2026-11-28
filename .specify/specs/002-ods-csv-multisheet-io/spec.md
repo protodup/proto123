@@ -1,5 +1,7 @@
 # Feature Specification: Workbook Files, Multiple Sheets, and Remote Loading
 
+> **Scope change (2026-11-28):** `.xlsx` support was removed by operator decision. User Story 8 (`proto123-xlsx`, FR-055 to FR-059, `contracts/xlsx-import.md`) and its tasks no longer apply. Tasks T113–T125 are kept as history. The `.xlsx`, `.xlsm`, `.xlsb`, and strict OOXML refusals went with it, and `.xls` is still refused as a legacy binary workbook.
+
 **Feature Branch**: `002-ods-csv-multisheet-io`
 
 **Created**: 2026-11-26

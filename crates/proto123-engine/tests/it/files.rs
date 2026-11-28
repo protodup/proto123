@@ -103,7 +103,7 @@ fn a_save_name_gets_ods_appended_unless_it_already_ends_in_ods_in_any_case() {
     for (typed, expected) in [
         ("report", "report.ods"),
         ("Report.ODS", "Report.ODS"),
-        ("notes.xlsx", "notes.xlsx.ods"),
+        ("notes.txt", "notes.txt.ods"),
     ] {
         let mut s = session();
         s.dispatch(Command::PromptOpenText {
@@ -410,7 +410,7 @@ fn the_reply_announcement_carries_the_saved_downloaded_and_loaded_messages() {
 #[test]
 fn a_reversed_across_sheet_span_loads_in_tab_order() {
     use proto123_engine::files::decode;
-    use proto123_formula::{Flavour, Formula};
+    use proto123_formula::Formula;
     use proto123_model::Worksheet;
 
     let mut wb = Workbook::new();
@@ -418,7 +418,7 @@ fn a_reversed_across_sheet_span_loads_in_tab_order() {
     wb.set_name(jan, "Jan").unwrap();
     let mar = wb.alloc_id();
     wb.insert_sheet(1, Worksheet::new(mar, "Mar")).unwrap();
-    let formula = Formula::parse("SUM(Mar:Jan!B2)", Flavour::Canonical).unwrap();
+    let formula = Formula::parse("SUM(Mar:Jan!B2)").unwrap();
     wb.sheet_mut(jan)
         .unwrap()
         .cells

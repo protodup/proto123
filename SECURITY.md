@@ -12,8 +12,8 @@
 
 Instead, report vulnerabilities privately through **GitHub Security Advisories** ("Report a vulnerability" under the repository's **Security** tab). Please include:
 
-- A clear description of the vulnerability and affected crate/component (e.g., `proto123-ods`, `proto123-xlsx`, `proto123-formula`, `proto123-term`, `proto123-cli`, or `web/`).
-- Minimal reproduction steps or a proof-of-concept input (e.g., a malformed `.ods`/`.xlsx` archive, formula string, URL, or CLI command).
+- A clear description of the vulnerability and affected crate/component (e.g., `proto123-ods`, `proto123-csv`, `proto123-formula`, `proto123-term`, `proto123-cli`, or `web/`).
+- Minimal reproduction steps or a proof-of-concept input (e.g., a malformed `.ods` archive, formula string, URL, or CLI command).
 - Expected vs. actual behavior and potential impact (panic/DoS in WASM or the native app, unbounded memory allocation, path traversal, terminal escape injection, XSS/injection in web host).
 
 We aim to acknowledge private reports promptly and coordinate a fix together with a regression entry in `corpus/hostile/` before public disclosure.
@@ -22,14 +22,14 @@ We aim to acknowledge private reports promptly and coordinate a fix together wit
 
 ## Threat Model & Architectural Defenses
 
-Proto123 has no backend calculation server: the web target runs 100% client-side in the browser, and the native terminal target runs entirely on the user's machine. Both parse untrusted binary archives (`.ods`, `.xlsx`), text files (`.csv`), remote URLs, and formulas. The project enforces the following defense-in-depth boundaries:
+Proto123 has no backend calculation server: the web target runs 100% client-side in the browser, and the native terminal target runs entirely on the user's machine. Both parse untrusted binary archives (`.ods`), text files (`.csv`), remote URLs, and formulas. The project enforces the following defense-in-depth boundaries:
 
 ### 1. Memory Safety & Zero-Panic Policy
 - Workspace root enforces `unsafe_code = "forbid"`.
 - Non-test code MUST NOT panic on untrusted inputs (`unwrap`, `expect`, unchecked slice indexing). Every malformed archive, formula, or coordinate returns a typed `Result` or spreadsheet error (`#ERR`, `#REF!`, `#CIRC!`).
 
 ### 2. Untrusted `.ods` Archives & XML (`proto123-ods`)
-- **ZIP Decompression Bombs:** Strict per-entry and total uncompressed byte budgets (default 64 MiB in WASM; also bounded on native) abort expansion before exhausting memory. The same guards apply to `.xlsx` archives (`proto123-xlsx`).
+- **ZIP Decompression Bombs:** Strict per-entry and total uncompressed byte budgets (default 64 MiB in WASM; also bounded on native) abort expansion before exhausting memory.
 - **Sparse Sheet Exhaustion:** Excessive `table:number-rows-repeated` or `table:number-columns-repeated` counts on empty cells are skipped without allocating memory; populated coordinates are strictly bounded (`1,048,576` rows × `16,384` columns).
 - **XML Safety:** Uses `quick-xml` without external DTD/entity expansion (immune to XXE) and enforces a maximum element nesting depth (default 128).
 - **Formula DoS & Cycles:** Parser enforces maximum AST recursion depth; `proto123-calc` detects cyclic references deterministically via topological sort (`#CIRC!`) without stack overflow or infinite loops.

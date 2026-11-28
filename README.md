@@ -11,8 +11,8 @@ Modern web spreadsheets suffer from heavy DOM trees, sluggish redraws, and multi
 - **Zero DOM per Cell:** Renders a crisp monospace character buffer onto a single `<canvas>` (Ratzilla backend) with diffed redraws (< 16 ms input-to-frame, 60+ FPS).
 - **Native Terminal App:** The same TUI runs in your terminal on Linux, macOS, and Windows (crossterm backend), opening and saving files on the local filesystem.
 - **Keyboard Speed + First-Class Mouse (web and terminal):** Instant cell entry, hierarchical Slash Command Bar (`/`), and `POINT` mode alongside single-click select, double-click edit, click-and-drag range selection, mouse wheel, column resizing, and hover/click menus and dialogs.
-- **100% ODF 1.3 (`.ods`) Native:** Generates and reads compliant OpenDocument Spreadsheets (`mimetype` stored uncompressed first, valid XML manifest/content/styles/meta, canonical OpenFormula `of:=...`) that open cleanly in LibreOffice Calc, Collabora, and other ODF suites. `.xlsx` and `.csv` files can be imported; output is always `.ods`.
-- **100% Client-Side & Easy to Self-Host:** The web build runs as pure static files on a personal website, locally via `trunk` (including offline), or inside a lightweight multi-stage Docker container. Load `.ods`/`.xlsx`/`.csv` files directly from your server via URL (`?file=/sheets/budget.ods`) and save locally or via optional `PUT`/`POST` hooks.
+- **100% ODF 1.3 (`.ods`) Native:** Generates and reads compliant OpenDocument Spreadsheets (`mimetype` stored uncompressed first, valid XML manifest/content/styles/meta, canonical OpenFormula `of:=...`) that open cleanly in LibreOffice Calc, Collabora, and other ODF suites. `.csv` files can be imported; output is always `.ods`.
+- **100% Client-Side & Easy to Self-Host:** The web build runs as pure static files on a personal website, locally via `trunk` (including offline), or inside a lightweight multi-stage Docker container. Load `.ods`/`.csv` files directly from your server via URL (`?file=/sheets/budget.ods`) and save locally or via optional `PUT`/`POST` hooks.
 - **Headless CLI Included:** Inspect, recalculate, validate `.ods` conformance, and run scripted command batches without a browser via `proto123-cli`.
 
 ---
@@ -66,7 +66,7 @@ docker run --rm -p 8080:80 \
 ```sh
 cargo run --release -p proto123-cli -- inspect corpus/valid/basic_formulas.ods
 cargo run --release -p proto123-cli -- recalc input.ods -o output.ods
-cargo run --release -p proto123-cli -- convert input.xlsx -o output.ods
+cargo run --release -p proto123-cli -- convert input.csv -o output.ods
 ```
 
 ---
@@ -80,7 +80,7 @@ The repository is structured as a strictly unidirectional layered Rust workspace
 | **L0** | `proto123-coord`, `proto123-value`, `proto123-theme` | Cell addresses, typed values (`chrono` dates), high-contrast TUI palettes & glyph metrics |
 | **L1** | `proto123-model`, `proto123-formula` | Sparse workbook/sheet grid, OpenFormula lexer/parser/AST/evaluator |
 | **L2** | `proto123-calc`, `proto123-ops` | Incremental DAG recalculation, cycle detection (`#CIRC!`), reversible undo/redo deltas |
-| **L3** | `proto123-ods`, `proto123-xlsx`, `proto123-csv` | Pure-Rust OASIS ODF 1.3 (`.ods`) reader/writer; `.xlsx` and RFC 4180 CSV importers |
+| **L3** | `proto123-ods`, `proto123-package`, `proto123-csv` | Pure-Rust OASIS ODF 1.3 (`.ods`) reader/writer; RFC 4180 CSV importer |
 | **L4** | `proto123-engine` | Mode state machine (`READY`/`EDIT`/`MENU`/`POINT`), `CommandId` registry, `/` menu catalog |
 | **L5** | `proto123-tui` | Shared Ratatui layout, `LayoutMap` and `InputMapper` for keyboard + mouse on both targets |
 | **L6** | `apps/proto123-wasm`, `apps/proto123-term`, `apps/proto123-cli`, `web/` | Ratzilla `<canvas>` web target, crossterm native terminal target, minimal JS/TS static host, headless CLI |
@@ -102,7 +102,7 @@ The repository is structured as a strictly unidirectional layered Rust workspace
   - [`docs/development.md`](docs/development.md) — Toolchain setup, native terminal build, fast test loops, `cargo xtask` checks, and Docker workflow.
   - [`docs/web-integration.md`](docs/web-integration.md) — Embedding Proto123 on a personal site, remote `.ods` loading, server MIME/CORS config, and save hooks.
   - [`docs/contributing.md`](docs/contributing.md) — End-to-end recipes for adding commands/formulas and PR checklists.
-  - [`SECURITY.md`](SECURITY.md) — Threat model (untrusted `.ods`/`.xlsx`/XML, native file and network I/O, CLI sandboxing) and vulnerability disclosure.
+  - [`SECURITY.md`](SECURITY.md) — Threat model (untrusted `.ods`/CSV/XML, native file and network I/O, CLI sandboxing) and vulnerability disclosure.
   - [`ATTRIBUTION.md`](ATTRIBUTION.md) — Clean-room provenance and licenses for bundled fonts and test corpus fixtures.
 
 ---

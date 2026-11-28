@@ -1,6 +1,6 @@
 # Proto123 Architecture
 
-> **Last reviewed:** 2026-11-24 · **Last updated:** 2026-11-24 · **Change:** aligned with constitution v1.1.0 (native terminal target, Ratatui + Ratzilla/crossterm, mouse on both targets, `.xlsx`/`.csv` import-only) · **Target:** OASIS ODF 1.3 (ISO/IEC 26300) + Classic Keyboard-First / Mouse-Enabled TUI Ergonomics
+> **Last reviewed:** 2026-11-24 · **Last updated:** 2026-11-24 · **Change:** aligned with constitution v1.1.0 (native terminal target, Ratatui + Ratzilla/crossterm, mouse on both targets, `.csv` import-only) · **Target:** OASIS ODF 1.3 (ISO/IEC 26300) + Classic Keyboard-First / Mouse-Enabled TUI Ergonomics
 
 ## Current state (2026-11-27 — Spec 002 ODS, CSV, and Multi-Sheet I/O)
 
@@ -10,13 +10,13 @@ What exists on the `002-ods-csv-multisheet-io` branch today. The numbered sectio
   - **L0:** `proto123-coord` (addresses, ranges, sheet ids), `proto123-value` (values, typed numbers, ISO 8601 and serial conversion through `chrono`), `proto123-theme` (palettes, metrics, contrast math).
   - **L1:** `proto123-model` (sparse sheets, tabs, workbook metadata and limits), `proto123-formula` (parser, OpenFormula printer and reader, evaluator with strings, `&`, comparisons, postfix `%`, and any function name; unsupported syntax is kept as protected text).
   - **L2:** `proto123-calc` (`CalcBook`: dependency graph, recalculation in dependency order, `#CIRC!` detection), `proto123-ops` (`CellDelta`, `Erase`/`Copy`/`Move`, `UndoStack`).
-  - **L3:** `proto123-package` (ZIP reading and writing, read limits, guarded XML reader), `proto123-ods` (`.ods` reader and writer, ODF 1.3 writer rules, left-out detection), `proto123-xlsx` (`.xlsx` import only, values, shared strings, formulas, 1904 dates), `proto123-csv` (RFC 4180 CSV and TSV import only).
+  - **L3:** `proto123-package` (ZIP reading and writing, read limits, guarded XML reader), `proto123-ods` (`.ods` reader and writer, ODF 1.3 writer rules, left-out detection), `proto123-csv` (RFC 4180 CSV and TSV import only).
   - **L4:** `proto123-engine` (`Session`, `READY`/`VALUE`/`LABEL`/`EDIT`/`POINT`/`MENU`/`DIALOG` modes, `CommandId` registry, `menu_catalog.rs`, `strings.rs`, the host effect protocol in `io.rs`, `files.rs` for detection and decoding, `Document` for the open file and its name).
   - **L5:** `proto123-tui` (Ratatui `render()`, `LayoutMap` with the sheet tab bar, `CellMetrics` and `pixel_to_cell`, `InputMapper` for keyboard, mouse, and wheel).
   - **L6:** `apps/proto123-wasm` + `web/` (thin JS host: raw events, one `<canvas>`, one live region, `fetch`, download, and the `onSaveOds` hook; the core decides what to load), `apps/proto123-term` (crossterm event loop, mouse capture, local file open and save, HTTP loading and the `--push-url` hook, capability profile detection).
   - **Support & Tooling:** `proto123-testkit` (scenario suite replayed through both targets' translations; `zipbuild` for hostile fixtures; `odf` package validator; `expect` for the corpus `.expect` files), `xtask/` (`layers`, `corpus` and `corpus --check`, `ods-conformance`, `menu-commands`, `wasm`, `docker-check`, `ci`), `Dockerfile` + `docker/nginx.conf`, `.github/workflows/ci.yml`.
 - **Corpus:** `corpus/src/` holds the reviewable sources of binary fixtures; `corpus/valid/` and `corpus/hostile/` hold the built fixtures, their `.expect` files, and `EXPECT`. Provenance is in `ATTRIBUTION.md`.
-- **Allowed same-layer edges:** `proto123-model -> proto123-formula` (L1), `proto123-ops -> proto123-calc` (L2), and `proto123-ods`, `proto123-xlsx`, `proto123-csv` each depend on `proto123-package` (L3); enforced acyclic by Cargo and validated by `cargo xtask layers`.
+- **Allowed same-layer edges:** `proto123-model -> proto123-formula` (L1), `proto123-ops -> proto123-calc` (L2), and `proto123-ods` and `proto123-csv` each depend on `proto123-package` (L3); enforced acyclic by Cargo and validated by `cargo xtask layers`.
 - **Not yet built:** `apps/proto123-cli` (the headless CLI), `cargo xtask parity` (the matrix in `docs/parity-checklist.md` is hand-maintained), and formula functions beyond the Tier 1 set in `docs/odf-conformance.md` §5.3.
 
 ---
@@ -28,7 +28,7 @@ This document sets out:
 - the L0–L6 Cargo workspace layout and strict dependency rules,
 - how the sparse grid, OpenFormula AST, and incremental DAG recalculation engine fit together,
 - the shared Ratatui layout, the two backends (Ratzilla on a single `<canvas>`, crossterm in the native terminal), and the exact keyboard + mouse hit-testing contract,
-- the ODF 1.3 (`.ods`) serialization and `.xlsx`/`.csv` import architecture, thin web host, native terminal front end, headless CLI, and Docker deployment model.
+- the ODF 1.3 (`.ods`) serialization and `.csv` import architecture, thin web host, native terminal front end, headless CLI, and Docker deployment model.
 
 ---
 
@@ -96,7 +96,6 @@ proto123/
 │  ├─ proto123-ops/             # Atomic reversible workbook mutations (set cell, copy/move range, insert/delete row/col, formula ref shifting, undo/redo deltas)
 │  │  ── L3: File Formats & ODF 1.3 Codecs ──
 │  ├─ proto123-ods/             # Pure-Rust ODF 1.3 (.ods) ZIP/XML reader & writer (`mimetype` STORED first, content/styles/meta/manifest, OpenFormula)
-│  ├─ proto123-xlsx/            # .xlsx import only (sheets, typed values, formulas -> canonical AST); never written
 │  ├─ proto123-csv/             # RFC 4180 CSV/TSV import only, with delimiter/encoding guards
 │  │  ── L4: Engine, Modes & Command Registry ──
 │  ├─ proto123-engine/          # Session, mode state machine (READY/EDIT/MENU/POINT/VALUE/LABEL), CommandId registry, menu_catalog.rs, viewport & selection state
@@ -107,7 +106,7 @@ proto123/
 ├─ apps/
 │  ├─ proto123-wasm/            # wasm-bindgen bridge + Ratzilla Canvas/WebGL backend + frame loop (web target)
 │  ├─ proto123-term/            # Native terminal app: crossterm backend, event loop, mouse capture, filesystem & HTTP I/O (native target)
-│  └─ proto123-cli/             # Headless CLI (inspect, recalc, convert .xlsx/.csv -> .ods, validate .ods, scripted command runner)
+│  └─ proto123-cli/             # Headless CLI (inspect, recalc, convert .csv -> .ods, validate .ods, scripted command runner)
 ├─ web/                           # Minimal static HTML/CSS/TS host (WASM boot, raw input forwarding, ARIA live region, remote fetch & PUT/POST hooks)
 ├─ xtask/                         # Workspace invariant checks (layers, menu-commands, wasm, ods-conformance, parity, docker-check)
 ├─ corpus/                        # Clean-room .ods conformance samples and hostile-input fixtures
@@ -134,7 +133,7 @@ L5               proto123-tui (Ratatui)         │
                          │                        │
 L4  ─────────────────────┴─ proto123-engine ────┘─────┐
                         │           │                   │
-L3   proto123-ods  proto123-xlsx  proto123-csv    │
+L3   proto123-ods  proto123-csv    │
                     │               │          │
 L2         proto123-calc    proto123-ops   │
                     │               │          │
@@ -145,7 +144,7 @@ L0  proto123-coord | proto123-value | proto123-theme
 
 **Hard rules:**
 1. **No upward or cyclic edges:** A lower layer MUST NEVER import a higher layer.
-2. **Shared-core purity (`L0`–`L5`):** Every library crate from `L0` through `L5` MUST compile unchanged for both `wasm32-unknown-unknown` and native targets, with no `std::fs`, no network, no blocking threads, and no OS-specific syscalls. File codecs (`proto123-ods`, `proto123-xlsx`, `proto123-csv`) operate on `Read + Seek` / `Write` or `&[u8]` / `Vec<u8>` buffers, leaving filesystem, HTTP, and `fetch()` transport to `L6`.
+2. **Shared-core purity (`L0`–`L5`):** Every library crate from `L0` through `L5` MUST compile unchanged for both `wasm32-unknown-unknown` and native targets, with no `std::fs`, no network, no blocking threads, and no OS-specific syscalls. File codecs (`proto123-ods`, `proto123-csv`) operate on `Read + Seek` / `Write` or `&[u8]` / `Vec<u8>` buffers, leaving filesystem, HTTP, and `fetch()` transport to `L6`.
 3. **Zero UI bleed:** `L0`–`L4` MUST NOT depend on Ratatui, `web-sys`, `wasm-bindgen`, crossterm, Canvas types, or pixel coordinates. `L5` depends on `ratatui` only (no backend crate). Backends are chosen in `L6`: Ratzilla in `apps/proto123-wasm`, crossterm in `apps/proto123-term`. Canvas pixel coordinates enter the system only through the `L5` pixel → cell mapping called by `apps/proto123-wasm`; the native terminal already reports TUI cell coordinates.
 4. **Native-only dependencies stay in `L6`:** crossterm, the HTTP client, and filesystem access are allowed only in `apps/proto123-term` and `apps/proto123-cli`, and MUST also respect the minimal-dependency and licence rules.
 5. **No `unsafe` by default:** Workspace root enforces `unsafe_code = "forbid"`. Every crate inherits `[lints] workspace = true`.
@@ -276,8 +275,8 @@ Every file Proto123 writes is `.ods`. `proto123-ods` guarantees **100% conforman
 4. **Verification (`cargo xtask ods-conformance`):**
    - Validates ZIP entry order/compression, XML well-formedness, namespace URIs, OpenFormula syntax, and full `Workbook -> .ods bytes -> Workbook -> recalculate` round-trip invariants across `corpus/`.
 5. **Import-Only Formats:**
-   - `proto123-xlsx` reads `.xlsx` sheets, typed values, and formulas (translated to the canonical AST; untranslatable formulas keep their cached value and surface an explicit diagnostic). `proto123-csv` reads RFC 4180 CSV/TSV. Both apply the same zip-bomb, XML-depth, and coordinate guards as `proto123-ods`.
-   - Saving an imported workbook always produces `.ods`; no `.xlsx` or `.csv` file is ever written.
+   - `proto123-csv` reads RFC 4180 CSV/TSV. It applies the same coordinate and size guards as `proto123-ods`.
+   - Saving an imported workbook always produces `.ods`; no `.csv` file is ever written.
 
 ---
 
@@ -287,7 +286,7 @@ Every file Proto123 writes is `.ods`. `proto123-ods` guarantees **100% conforman
 `web/` contains only static HTML, minimal CSS (fullscreen canvas reset + focus ring), and a small TypeScript/JS bootstrapper (~150–250 lines):
 - Instantiates the `.wasm` module via streaming compilation (`WebAssembly.instantiateStreaming`).
 - Attaches passive/non-blocking listeners for keyboard, pointer/mouse, wheel, clipboard (`copy`/`paste`), and `ResizeObserver`, forwarding primitive values into WASM.
-- **Remote File Loading:** Supports URL parameter or config hook (e.g., `?file=/sheets/budget.ods`) that executes `fetch(url) -> ArrayBuffer -> Uint8Array` and passes bytes directly into `proto123_wasm::load_bytes(bytes, name)`, which detects `.ods`, `.xlsx`, or `.csv` in Rust.
+- **Remote File Loading:** Supports URL parameter or config hook (e.g., `?file=/sheets/budget.ods`) that executes `fetch(url) -> ArrayBuffer -> Uint8Array` and passes bytes directly into `proto123_wasm::load_bytes(bytes, name)`, which detects `.ods` or `.csv` in Rust.
 - **Persistence Hooks:** Exports `.ods` bytes from WASM either as a local browser download (`Blob` + `<a download>`) or via an opt-in, configured async `PUT`/`POST` callback to the user's server. No upload happens unless configured.
 - **Failure handling:** network, CORS, unsupported, or corrupt files are reported in the status bar and never replace the current workbook.
 
@@ -295,7 +294,7 @@ Every file Proto123 writes is `.ods`. `proto123-ods` guarantees **100% conforman
 A single native binary for Linux, macOS, and Windows, built from the same core:
 - **Event loop:** reads crossterm key, mouse, paste, and resize events, forwards them to `proto123-tui::InputMapper`, and draws frames through Ratatui's crossterm backend.
 - **Terminal lifecycle:** raw mode, alternate screen, and mouse capture are enabled on start and always restored on exit, error, or panic.
-- **Local files:** `proto123-term <path>` and `/File/Open` read `.ods`, `.xlsx`, or `.csv` from the filesystem; `/File/Save ODS` (`Ctrl+S`) writes `.ods` to the local filesystem (atomic write via temporary file + rename, so a failed save never corrupts the original).
+- **Local files:** `proto123-term <path>` and `/File/Open` read `.ods` or `.csv` from the filesystem; `/File/Save ODS` (`Ctrl+S`) writes `.ods` to the local filesystem (atomic write via temporary file + rename, so a failed save never corrupts the original).
 - **Remote files:** `proto123-term <https-url>` and `/File/Fetch URL` download through a minimal pure-Rust HTTP client (TLS via `rustls`), with the same size limits as the web target.
 - **Server persistence:** the same opt-in `PUT`/`POST` hook, configured by command-line flag or config file; no upload happens unless configured.
 - **Failure handling:** I/O, network, unsupported, or corrupt files are reported in the status bar without losing the current workbook.
@@ -320,7 +319,7 @@ A single native binary for Linux, macOS, and Windows, built from the same core:
 Provides a native headless interface (no TUI) to the exact same `L0`–`L4` engine:
 - `proto123-cli inspect <file.ods>` — prints sheets, dimensions, formula counts, and ODF structural diagnostics.
 - `proto123-cli recalc <in.ods> -o <out.ods>` — loads, recalculates DAG, and writes a valid `.ods`.
-- `proto123-cli convert <in.xlsx|in.csv> -o <out.ods>` — imports and writes a valid `.ods` (the only output format).
+- `proto123-cli convert <in.csv> -o <out.ods>` — imports and writes a valid `.ods` (the only output format).
 - `proto123-cli exec <script.json> --read-root <dir> --write-root <dir>` — runs scripted `CommandId` sequences with strict path-root sandboxing for automated regression testing.
 
 ### 9.2 Verification Suite
@@ -345,5 +344,5 @@ Each phase maps to one or more GitHub Spec Kit specifications under `.specify/sp
 - **Phase 0 — Workspace & Guardrails:** Cargo workspace, `unsafe_code = "forbid"`, `xtask` (`layers`, `wasm`, `menu-commands`), CI skeleton, and multi-stage `Dockerfile`.
 - **Phase 1 — Core Engine (`L0`–`L2`):** `coord`, `value` (`chrono` dates), `model` (sparse grid), `formula` (lexer/parser/OpenFormula evaluator for arithmetic + core functions), `calc` (DAG + cycle detection), and `ops` (undo/redo).
 - **Phase 2 — Interactive TUI MVP on both targets (`L4`–`L6`):** `engine` modes (`READY`, `EDIT`, `MENU`, `POINT`), `tui` Ratatui layout + `LayoutMap` + `InputMapper`, `apps/proto123-wasm` with Ratzilla and the minimal `web/` host, and `apps/proto123-term` with crossterm—full keyboard + mouse support on both. The first rendering plan records the Ratzilla decision.
-- **Phase 3 — 100% ODF 1.3, Imports & I/O (`L3` + `L6`):** `proto123-ods` reader/writer, `proto123-xlsx` and `proto123-csv` importers, `xtask ods-conformance` corpus suite, web remote `fetch()` loader and download, native filesystem open/save and HTTP loader, and opt-in `PUT`/`POST` save hooks on both targets.
+- **Phase 3 — 100% ODF 1.3, Imports & I/O (`L3` + `L6`):** `proto123-ods` reader/writer, `proto123-csv` importer, `xtask ods-conformance` corpus suite, web remote `fetch()` loader and download, native filesystem open/save and HTTP loader, and opt-in `PUT`/`POST` save hooks on both targets.
 - **Phase 4 — Polish, CLI & Parity Expansion:** `proto123-cli`, expanded OpenFormula library (lookup, financial, date, logical, string functions), cell number formatting/styles, column resizing by mouse drag, and WASM bundle size optimization.

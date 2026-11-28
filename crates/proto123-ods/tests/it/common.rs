@@ -1,7 +1,7 @@
 //! Shared builders for the `.ods` codec tests (T046, T047).
 
 use proto123_coord::{CellAddr, RefAddr, SheetId};
-use proto123_formula::{Flavour, Formula, ProtectedFormula};
+use proto123_formula::{Formula, ProtectedFormula};
 use proto123_model::{Alignment, CellContent, ColWidth, ColumnRun, Workbook, Worksheet};
 use proto123_ods::SaveMeta;
 use proto123_value::{CurrencyCode, ErrorKind, NumKind, TypedNumber, Value};
@@ -21,7 +21,7 @@ pub fn addr(text: &str) -> CellAddr {
 }
 
 pub fn formula(body: &str) -> CellContent {
-    CellContent::Formula(Formula::parse(body, Flavour::Canonical).expect("canonical formula"))
+    CellContent::Formula(Formula::parse(body).expect("canonical formula"))
 }
 
 pub fn label(text: &str, align: Alignment) -> CellContent {

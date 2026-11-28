@@ -41,7 +41,6 @@ pub const LAYERS: &[(&str, Layer)] = &[
     ("proto123-ops", Layer::Numbered(2)),
     ("proto123-package", Layer::Numbered(3)),
     ("proto123-ods", Layer::Numbered(3)),
-    ("proto123-xlsx", Layer::Numbered(3)),
     ("proto123-csv", Layer::Numbered(3)),
     ("proto123-engine", Layer::Numbered(4)),
     ("proto123-tui", Layer::Numbered(5)),

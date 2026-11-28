@@ -1,7 +1,7 @@
 //! Entry classification (contracts/formula-grammar.md §1): turns the committed buffer
 //! into the cell content it means, or a syntax error with its character position.
 
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::{Alignment, CellContent};
 use proto123_value::{MAX_TEXT, parse_plain_number};
 
@@ -63,7 +63,7 @@ pub fn classify_entry(buffer: &str) -> Result<Option<CellContent>, EntryError> {
         let quote_hint = !matches!(first, Some('=' | '+' | '@'));
         let stripped = usize::from(matches!(first, Some('=' | '+')));
         let body: String = lead.chars().skip(stripped).collect();
-        return match Formula::parse(&body, Flavour::Canonical) {
+        return match Formula::parse(&body) {
             Ok(formula) => Ok(Some(CellContent::Formula(formula))),
             Err(e) => Err(EntryError {
                 pos: lead_offset + stripped + e.pos,

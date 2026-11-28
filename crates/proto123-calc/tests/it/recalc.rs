@@ -1,6 +1,6 @@
 use proto123_calc::{CalcBook, CellKey, FIRST_SHEET};
 use proto123_coord::{CellAddr, RefAddr};
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::CellContent;
 use proto123_value::{ErrorKind, Value};
 
@@ -21,9 +21,7 @@ fn num(n: f64) -> Option<CellContent> {
 }
 
 fn formula(body: &str) -> Option<CellContent> {
-    Some(CellContent::Formula(
-        Formula::parse(body, Flavour::Canonical).unwrap(),
-    ))
+    Some(CellContent::Formula(Formula::parse(body).unwrap()))
 }
 
 #[test]

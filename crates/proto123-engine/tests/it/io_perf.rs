@@ -4,7 +4,7 @@
 use proto123_calc::CalcBook;
 use proto123_coord::CellAddr;
 use proto123_engine::{UtcMillis, files};
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::{CellContent, Workbook, Worksheet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -37,7 +37,7 @@ fn large_workbook() -> Workbook {
         for row in 0..formulas[sheet_index] {
             let addr = CellAddr::new(1, row).expect("addr");
             let source = format!("=A{}*2", row + 1);
-            let formula = Formula::parse(&source[1..], Flavour::Canonical).expect("formula");
+            let formula = Formula::parse(&source[1..]).expect("formula");
             ws.cells
                 .set_content(addr, Some(CellContent::Formula(formula)));
         }

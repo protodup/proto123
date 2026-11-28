@@ -9,7 +9,7 @@
 
 use proto123_coord::CellAddr;
 use proto123_engine::{Command, Document, HostKind, Redraw, Session, Then};
-use proto123_formula::{Flavour, Formula};
+use proto123_formula::Formula;
 use proto123_model::{CellContent, Workbook, Worksheet};
 use proto123_theme::high_contrast;
 use proto123_tui::{Button, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render};
@@ -130,7 +130,7 @@ fn build_multi_sheet(sheets: u32, cells: u32) -> Workbook {
             } else {
                 format!("Sheet1!A{}*2+1", row + 1)
             };
-            let formula = Formula::parse(&body, Flavour::Canonical).ok();
+            let formula = Formula::parse(&body).ok();
             if let (Some(sheet), Some(formula)) = (wb.sheet_mut(id), formula) {
                 sheet
                     .cells

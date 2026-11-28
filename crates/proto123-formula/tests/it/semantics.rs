@@ -1,9 +1,9 @@
 use crate::book::{Book, HOST};
-use proto123_formula::{Flavour, Formula, evaluate};
+use proto123_formula::{Formula, evaluate};
 
 fn shown(body: &str) -> String {
     let book = Book::single();
-    let formula = Formula::parse(body, Flavour::Canonical).unwrap();
+    let formula = Formula::parse(body).unwrap();
     evaluate(&formula.expr, HOST, &book).grid_text(9)
 }
 
@@ -15,7 +15,7 @@ fn float_noise_is_hidden_at_grid_width() {
 
 #[test]
 fn unknown_function_keeps_its_canonical_text_for_editing() {
-    let f = Formula::parse("summ(A1:A3)", Flavour::Canonical).unwrap();
+    let f = Formula::parse("summ(A1:A3)").unwrap();
     assert_eq!(f.canonical, "=SUMM(A1:A3)");
     assert_eq!(shown("SUMM(A1:A3)"), "#NAME?");
 }

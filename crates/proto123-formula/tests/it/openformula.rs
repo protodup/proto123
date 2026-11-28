@@ -1,13 +1,10 @@
 use proto123_formula::{
-    Construct, Expr, Flavour, Formula, OfError, ProtectedFormula, SheetRef, SheetSpan, parse_of,
-    print_of,
+    Construct, Expr, Formula, OfError, ProtectedFormula, SheetRef, SheetSpan, parse_of, print_of,
 };
 
 /// Canonical text for the same expression, parsed by the canonical grammar.
 fn canonical_expr(canonical_body: &str) -> Expr {
-    Formula::parse(canonical_body, Flavour::Canonical)
-        .unwrap()
-        .expr
+    Formula::parse(canonical_body).unwrap().expr
 }
 
 /// Every row of contracts/formula-grammar.md §4, in both directions: the body reads to the

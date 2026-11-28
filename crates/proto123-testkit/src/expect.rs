@@ -13,17 +13,15 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 /// Every left-out kind, so a warning label can be matched back to its kind.
-const LEFT_OUT_KINDS: [LeftOut; 14] = [
+const LEFT_OUT_KINDS: [LeftOut; 12] = [
     LeftOut::NumberFormats,
     LeftOut::CellFormatting,
     LeftOut::RichTextFormatting,
     LeftOut::MergedCells,
     LeftOut::Comments,
     LeftOut::DrawingsAndCharts,
-    LeftOut::ChartOrDialogSheets,
     LeftOut::HiddenContent,
     LeftOut::RowHeights,
-    LeftOut::ColumnWidths,
     LeftOut::NamedRanges,
     LeftOut::OtherSheetContent,
     LeftOut::CalculationSettings,

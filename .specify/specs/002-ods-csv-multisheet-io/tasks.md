@@ -278,6 +278,8 @@ AGENTS rule 8: T007 (rename) and T008 (move) are each their own move-only commit
 ---
 
 ## Phase 9: User Story 8 — Open an `.xlsx` file from another tool (Priority: P2)
+> **Scope change (2026-11-28):** `.xlsx` support was removed by operator decision. User Story 8 (`proto123-xlsx`, FR-055 to FR-059, `contracts/xlsx-import.md`) and its tasks no longer apply. Tasks T113–T125 are kept as history. The `.xlsx`, `.xlsm`, `.xlsb`, and strict OOXML refusals went with it, and `.xls` is still refused as a legacy binary workbook.
+
 
 **Goal**: Import-only `.xlsx` reader with typed cells, translated formulas (including shared formulas), both date systems, left-out reporting, and rejection of unsupported package kinds.
 
@@ -323,7 +325,7 @@ AGENTS rule 8: T007 (rename) and T008 (move) are each their own move-only commit
 - [X] T129 [P] [US7] Write `corpus/src/valid/` sources for `multi-sheet-types`, `references`, `sparse-corners`, `empty`, `unsupported-content`, and `operators` per contracts/corpus-and-xtask.md §4 (FR-047: every value type and alignment; every reference form including across-sheet; every FR-052 operator and literal; a text at exactly 32,767 characters; one §5 left-out trigger per kind plus a protected formula and a formula in a non-`of:` namespace with its cached value), build them into `corpus/valid/`, write each `.expect`, and add one `ATTRIBUTION.md` row per fixture
 - [X] T130 [US7] Implement `cargo xtask ods-conformance` in `xtask/src/conformance.rs` and `xtask/src/main.rs` with the six steps of contracts/corpus-and-xtask.md §3 (freshness, provenance, writer rules via `proto123_testkit::odf` on re-saved fixtures and generated workbooks with the SC-005 size check and byte-identical double write, valid round-trip, import, hostile sweep through `files::decode` with a 2-second deadline per fixture), output format, and exit codes 0/1/2; add `proto123-engine`, `proto123-ods`, `proto123-xlsx`, `proto123-csv`, and `proto123-calc` to `xtask/Cargo.toml`; make T127 pass
 - [X] T131 [US7] Add `corpus --check` and `ods-conformance` to `cargo xtask ci` in `xtask/src/main.rs` (the `.github/workflows/` change is a separate infrastructure PR, AGENTS rule 18)
-- [ ] T132 [US7] Run `cargo xtask wasm` and record the after-size next to the T001 baseline in `.specify/specs/002-ods-csv-multisheet-io/research.md` R22; if the gzip increase exceeds +150 KiB, add a `twiggy top` breakdown and justification there (US7 scenario 3, SC-010)
+- [X] T132 [US7] Run `cargo xtask wasm` and record the after-size next to the T001 baseline in `.specify/specs/002-ods-csv-multisheet-io/research.md` R22; if the gzip increase exceeds +150 KiB, add a `twiggy top` breakdown and justification there (US7 scenario 3, SC-010)
 
 **Checkpoint**: `cargo xtask ods-conformance` prints `ods-conformance: ok (…)` and exits 0.
 

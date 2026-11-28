@@ -1,5 +1,5 @@
 //! L3 package container: a ZIP reader and writer with resource budgets, and a guarded XML reader
-//! shared by the `.ods` and `.xlsx` codecs (Spec 002 research R2, R4).
+//! shared by the `.ods` and CSV codecs (Spec 002 research R2, R4).
 
 mod bytes;
 mod error;

@@ -20,7 +20,6 @@ pub enum Source {
 pub enum SourceFormat {
     New,
     Ods,
-    Xlsx,
     Csv,
     Tsv,
 }

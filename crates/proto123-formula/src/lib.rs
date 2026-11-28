@@ -22,14 +22,6 @@ pub use rewrite::{MoveHost, RefRemap};
 
 use proto123_coord::{CellRange, RefAddr};
 
-/// How a formula body is spelled: the canonical grammar, or the `.xlsx` flavour (contract §2),
-/// which differs only in function prefixes, quoted spans, and what it refuses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Flavour {
-    Canonical,
-    Xlsx,
-}
-
 /// A parsed formula. `canonical` always starts with `=` and re-parses to an equal `expr`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Formula {
@@ -39,8 +31,8 @@ pub struct Formula {
 
 impl Formula {
     /// Parses a formula body (the text after the leading `=`, `+`, or `@`).
-    pub fn parse(body: &str, flavour: Flavour) -> Result<Self, ParseError> {
-        let expr = parser::parse_body(body, flavour)?;
+    pub fn parse(body: &str) -> Result<Self, ParseError> {
+        let expr = parser::parse_body(body)?;
         Ok(Self::from_expr(expr))
     }
 

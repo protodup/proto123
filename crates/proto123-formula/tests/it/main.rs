@@ -10,5 +10,3 @@ mod parse;
 mod semantics;
 #[cfg(test)]
 mod shift;
-#[cfg(test)]
-mod xlsx;

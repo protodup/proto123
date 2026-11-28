@@ -1,9 +1,9 @@
 use proto123_coord::{CellRange, RefAddr};
-use proto123_formula::{Expr, Flavour, Formula, MoveHost, RefRemap};
+use proto123_formula::{Expr, Formula, MoveHost, RefRemap};
 use proto123_value::ErrorKind;
 
 fn parse(body: &str) -> Formula {
-    Formula::parse(body, Flavour::Canonical).unwrap()
+    Formula::parse(body).unwrap()
 }
 
 fn ref_addr(s: &str) -> RefAddr {

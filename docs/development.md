@@ -36,7 +36,7 @@ TERM=linux cargo run -p proto123-term                        # force console16 +
 cargo run -p proto123-term -- --theme mono --glyphs ascii    # override detected profile
 ```
 
-*(Opening `.ods`/`.xlsx`/`.csv` files or URLs from the command line or `/File` is deferred to Spec 002.)*
+*(Opening `.ods`/`.csv` files or URLs from the command line or `/File` is deferred to Spec 002.)*
 
 - **Mouse:** the app enables terminal mouse reporting on start (click, double-click, drag, wheel, hover). Most modern terminals support it; inside `tmux` enable `set -g mouse on`. Over SSH or in the Linux virtual console without mouse reporting, keyboard operation stays complete.
 - **Quit:** `Ctrl+Q` in `READY` restores the terminal and exits.
@@ -176,8 +176,8 @@ Instead:
 
 `corpus/` stores clean-room `.ods` fixtures and hostile-input archives:
 
-- `corpus/valid/` — `.ods` files with every value type and alignment across three sheets, every reference form, the far corner of the grid, an empty workbook, every OpenFormula operator, and one trigger for each left-out kind; plus `.xlsx` import fixtures and `.csv`/`.tsv` files. Each has an `.expect` file that says what a load must show.
-- `corpus/hostile/` — truncated ZIPs, wrong `mimetype` compression/order, cyclic references, extreme coordinates, invalid UTF-8/XML, and damaged or limit-breaking `.xlsx` and `.xls` inputs. `EXPECT` names the outcome each must produce.
+- `corpus/valid/` — `.ods` files with every value type and alignment across three sheets, every reference form, the far corner of the grid, an empty workbook, every OpenFormula operator, and one trigger for each left-out kind; plus `.csv`/`.tsv` import fixtures. Each has an `.expect` file that says what a load must show.
+- `corpus/hostile/` — truncated ZIPs, wrong `mimetype` compression/order, cyclic references, extreme coordinates, invalid UTF-8/XML, and a legacy binary `.xls` file. `EXPECT` names the outcome each must produce.
 - `corpus/src/` — the reviewable sources (package parts and `build.txt`/`gen.txt`) that `cargo xtask corpus` builds into `corpus/valid/` and `corpus/hostile/`. Edit a source, rebuild, and commit both (see `corpus/README.md`).
 
 Run the conformance suite:

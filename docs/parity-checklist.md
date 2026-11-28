@@ -57,7 +57,7 @@ Every state-mutating action in **Proto123** MUST be registered as a typed `Comma
 | `file.newWorkbook` | Reset workbook (confirm if non-empty) | `/ F N` | Click `/File/New` + `[Yes]`/`[No]` | `/File/New` | Spec 002 | `[x]` |
 | `file.loadUrl` | Load a spreadsheet from a web address (asks first with unsaved changes; web resolves against the page and allows same-origin only unless the site opts in) | `/ F L` | Click `/File/Load URL` | `/File/Load URL` | Spec 002 | `[x]` |
 | `file.save` | Save the workbook as `.ods` (native: write to the path; web: download, or `onSaveOds` when configured); asks before overwriting an existing file | `Ctrl+S` / `/ F S` | Click `/File/Save` | `/File/Save` | Spec 002 | `[x]` |
-| `file.open` | Open a spreadsheet file (`.ods`, `.xlsx`, `.csv`, `.tsv`); asks first with unsaved changes | `Ctrl+O` / `/ F O` | Click `/File/Open` | `/File/Open` | Spec 002 | `[x]` |
+| `file.open` | Open a spreadsheet file (`.ods`, `.csv`, `.tsv`); asks first with unsaved changes | `Ctrl+O` / `/ F O` | Click `/File/Open` | `/File/Open` | Spec 002 | `[x]` |
 | `file.pushServer` | Send the workbook's `.ods` bytes to the configured Push Server destination (web: `onSaveOds`; native: `--push-url`); refused while another load or push is pending | `/ F P` | Click `/File/Push Server` | `/File/Push Server` | Spec 002 | `[x]` |
 | `app.quit` | Quit the native app (asks first with unsaved changes; refused while a save is being written) | `Ctrl+Q` (native only) | Click `/File/Quit` (native only) | `/File/Quit` (native only) | Spec 002 | `[x]` |
 | `view.cycleTheme` | Cycle built-in themes (`high-contrast`, `console16`, `mono`) | `/ V T` | Click `/View/Theme` | `/View/Theme` | `N/A` | `[x]` |
