@@ -2,7 +2,7 @@
 //! which go through the same translation the wasm exports use.
 
 use proto123_engine::{HostKind, Session};
-use proto123_testkit::scenarios::s002::{us1, us2, us3, us4, us5};
+use proto123_testkit::scenarios::s002::{us1, us2, us3, us4, us5, us8};
 use proto123_testkit::{
     TargetTranslate, check_target, replay_with_theme, scenarios, translate_script,
 };
@@ -299,4 +299,13 @@ fn us5_csv_open_save_and_reopen_through_web_keys() {
     let script = us5::script(HostKind::Web);
     let events = translate_script(&Web, &script).expect("web translation");
     us5::check(HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
+}
+
+/// T125: open `xlsx-formulas.xlsx`, change an input, check the dependents, save as `.ods`, and
+/// reopen, through this target's own translation.
+#[test]
+fn us8_xlsx_open_edit_save_and_reopen_through_web_keys() {
+    let script = us8::script(HostKind::Web);
+    let events = translate_script(&Web, &script).expect("web translation");
+    us8::check(HostKind::Web, &events).unwrap_or_else(|e| panic!("{e}"));
 }

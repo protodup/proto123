@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+chrono = { workspace = true }
 proto123-package = { path = "../proto123-package" }
 proto123-formula = { path = "../proto123-formula" }
 proto123-model = { path = "../proto123-model" }

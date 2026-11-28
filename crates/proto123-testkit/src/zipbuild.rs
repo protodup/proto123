@@ -23,6 +23,7 @@ const BUILD_FILE: &str = "build.txt";
 const GEN_FILE: &str = "gen.txt";
 const CONTENT: &str = "content.xml";
 const MANIFEST: &str = "META-INF/manifest.xml";
+const CONTENT_TYPES: &str = "[Content_Types].xml";
 const NS: &str = concat!(
     r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" "#,
     r#"xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" "#,
@@ -139,7 +140,10 @@ pub fn build(dir: &Path) -> Result<Vec<u8>, BuildError> {
             parts.insert(entry, xml.into_bytes());
         }
     }
-    add_default_parts(&mut parts);
+    // A source with `[Content_Types].xml` is an OOXML package: it gets no OpenDocument parts.
+    if !parts.contains_key(CONTENT_TYPES) {
+        add_default_parts(&mut parts);
+    }
 
     let order = entry_order(&spec.order, &parts)?;
     let mut entries = Vec::new();

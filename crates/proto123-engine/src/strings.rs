@@ -57,7 +57,7 @@ pub enum StringKey {
     StatusLoadedWithWarning,
     StatusCrossOriginRefused,
     StatusLoadNotPackage,
-    StatusLoadXlsxNotYet,
+    StatusLoadStrictWorkbook,
     StatusCsvUnterminatedQuote,
     StatusCsvInvalidUtf8,
     StatusCsvTooManyRows,
@@ -76,6 +76,8 @@ pub enum StringKey {
     LeftOutMergedCells,
     LeftOutComments,
     LeftOutDrawings,
+    LeftOutChartSheets,
+    LeftOutColumnWidths,
     LeftOutHidden,
     LeftOutRowHeights,
     LeftOutNamedRanges,
@@ -220,8 +222,8 @@ pub fn text(key: StringKey) -> &'static str {
             "This site does not allow loading files from other origins"
         }
         StringKey::StatusLoadNotPackage => "{name} is not a valid spreadsheet package",
-        StringKey::StatusLoadXlsxNotYet => {
-            "{name} is an .xlsx workbook, which this version cannot open yet"
+        StringKey::StatusLoadStrictWorkbook => {
+            "{name} is a strict OOXML workbook, which cannot be opened"
         }
         StringKey::StatusCsvUnterminatedQuote => {
             "{name}: the quoted field that starts on line {line} is never closed"
@@ -253,6 +255,8 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::LeftOutMergedCells => "merged cells",
         StringKey::LeftOutComments => "comments",
         StringKey::LeftOutDrawings => "drawings and charts",
+        StringKey::LeftOutChartSheets => "chart or dialog sheets",
+        StringKey::LeftOutColumnWidths => "column widths",
         StringKey::LeftOutHidden => "hidden rows, columns, or sheets",
         StringKey::LeftOutRowHeights => "row heights",
         StringKey::LeftOutNamedRanges => "named ranges",
@@ -274,7 +278,9 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::StatusLoadNotSpreadsheet => "{name} is not a spreadsheet",
         StringKey::StatusLoadEncrypted => "{name} is encrypted and cannot be opened",
         StringKey::StatusLoadTooLarge => "{name} is too large to open ({detail})",
-        StringKey::StatusLoadDamaged => "{name} is damaged or not a valid .ods file ({detail})",
+        StringKey::StatusLoadDamaged => {
+            "{name} is damaged or not a valid spreadsheet file ({detail})"
+        }
         StringKey::DiagFileNameEmpty => "Enter a file name",
         StringKey::StatusPushFailed => "Push to the server failed: {detail}",
         StringKey::StatusPushing => "Sending {name} to the server...",

@@ -10,6 +10,7 @@ use proto123_csv::{CsvError, Delimiter};
 use proto123_model::{CellContent, Workbook};
 use proto123_ods::{OdsError, SaveMeta, read_ods, write_ods};
 use proto123_package::{Budget, LoadReport, Loaded, Package, ReadLimits};
+use proto123_xlsx::{XlsxError, read_xlsx};
 
 /// Media type of the `.ods` package (contracts/ods-mapping.md §1).
 pub const ODS_MIME: &str = "application/vnd.oasis.opendocument.spreadsheet";
@@ -26,7 +27,7 @@ const PACKAGE_EXTENSIONS: &[&str] = &["ods", "ots", "odt", "xlsx", "xlsm", "xlsb
 pub enum Kind {
     /// A package with a `mimetype` entry. The `.ods` reader checks its media type.
     Ods,
-    /// An OOXML workbook (`.xlsx`).
+    /// An OOXML workbook (`.xlsx`), in the transitional or the strict variant.
     Xlsx,
     /// A macro-enabled OOXML workbook (`.xlsm`).
     MacroXlsx,
@@ -52,6 +53,8 @@ pub enum FileError {
     Ods(OdsError),
     /// A CSV or TSV file rejected at a line (FR-063).
     Csv(CsvError),
+    /// An `.xlsx` workbook that cannot be read (FR-055 to FR-058).
+    Xlsx(XlsxError),
 }
 
 /// A decoded file: the workbook, its load report, and the format it was read from.
@@ -128,8 +131,8 @@ fn detect_zip(bytes: &[u8]) -> Kind {
     }
 }
 
-/// Reads a loaded file by its content: `.ods` and CSV or TSV. The other kinds are `Unsupported`
-/// until their story adds a reader (`.xlsx`, US8).
+/// Reads a loaded file by its content: `.ods`, `.xlsx`, and CSV or TSV. The other kinds are
+/// `Unsupported` (FR-058).
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
     match detect(name, bytes) {
         Kind::Csv => read_text_sheet(name, bytes, Delimiter::Comma, SourceFormat::Csv),
@@ -144,6 +147,18 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
                 workbook,
                 report,
                 format: SourceFormat::Ods,
+            })
+        }
+        Kind::Xlsx => {
+            let Loaded {
+                mut workbook,
+                report,
+            } = read_xlsx(bytes, &ReadLimits::default()).map_err(FileError::Xlsx)?;
+            normalize_formula_spans(&mut workbook);
+            Ok(Decoded {
+                workbook,
+                report,
+                format: SourceFormat::Xlsx,
             })
         }
         other => Err(FileError::Unsupported(other)),

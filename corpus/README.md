@@ -78,11 +78,21 @@ One item per line; `#` starts a comment. Every populated cell of the loaded work
 sheets Income, 'Costs 2026', Summary
 cell Income!A1 number 1.5
 cell Income!B2 text right "Total"
+cell Income!C2 bool TRUE
 cell Income!C3 formula "=SUM(A1:A10)" -> number 55
 cell Income!D4 typed date 2026-11-26
+cell Income!D5 typed percent 0.25
 cell Summary!A1 protected "of:=[.A1]~[.B1]" -> error #NAME?
 warning left-out "comments, merged cells" protected 1 values 0 csv-unparsed 0
 ```
+
+- `cell` kinds: `number`, `text left|right|center`, `bool TRUE|FALSE`, `formula` (with its
+  canonical text and `-> number|text|bool|error` for the shown value), `typed date|datetime|time|percent`
+  (a date or date-time is its ISO 8601 text; a time or percent is its number of days or its
+  ratio), and `protected` (its `of:` source text).
+- The `warning` line is optional. When it is omitted, the load must report nothing: no left-out
+  content, no protected formulas, no values kept, no unparsed CSV formulas.
+- `warning left-out ""` lists no left-out kinds, and its counts still apply.
 
 ## `EXPECT` format (hostile fixtures)
 

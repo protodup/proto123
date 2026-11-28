@@ -1,3 +1,4 @@
+use crate::Flavour;
 use crate::parser::{ParseError, ParseErrorKind};
 use proto123_value::{ErrorKind, MAX_TEXT};
 
@@ -128,7 +129,16 @@ fn starts_with_at(src: &[char], at: usize, text: &str) -> bool {
         .all(|(k, c)| src.get(at + k) == Some(&c))
 }
 
-pub(crate) fn lex(src: &[char]) -> Result<Vec<Token>, ParseError> {
+/// The error for a character with no token. In the `.xlsx` flavour it is an untranslatable
+/// construct (`[`, `{`, an unknown error literal), not a typing mistake.
+fn unknown(flavour: Flavour, pos: usize) -> ParseError {
+    match flavour {
+        Flavour::Canonical => err(pos, ParseErrorKind::UnknownToken),
+        Flavour::Xlsx => err(pos, ParseErrorKind::Untranslatable),
+    }
+}
+
+pub(crate) fn lex(src: &[char], flavour: Flavour) -> Result<Vec<Token>, ParseError> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < src.len() {
@@ -243,7 +253,7 @@ pub(crate) fn lex(src: &[char]) -> Result<Vec<Token>, ParseError> {
                         i += text.chars().count();
                         Tok::ErrorLit(*kind)
                     }
-                    None => return Err(err(pos, ParseErrorKind::UnknownToken)),
+                    None => return Err(unknown(flavour, pos)),
                 }
             }
             c if c.is_ascii_digit() || c == '.' => {
@@ -282,7 +292,7 @@ pub(crate) fn lex(src: &[char]) -> Result<Vec<Token>, ParseError> {
                 }
                 Tok::Word(src.get(start..i).unwrap_or(&[]).iter().collect())
             }
-            _ => return Err(err(pos, ParseErrorKind::UnknownToken)),
+            _ => return Err(unknown(flavour, pos)),
         };
         out.push(Token { tok, pos });
     }

@@ -30,3 +30,5 @@ mod startup;
 mod status;
 #[cfg(test)]
 mod url;
+#[cfg(test)]
+mod xlsx;

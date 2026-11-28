@@ -7,6 +7,7 @@ pub mod us2;
 pub mod us3;
 pub mod us4;
 pub mod us5;
+pub mod us8;
 
 use crate::fake_host::FakeHost;
 use crate::{Scenario, Snapshot, core_kinds, replay_hosted, stamp};

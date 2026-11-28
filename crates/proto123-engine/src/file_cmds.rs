@@ -11,6 +11,7 @@ use crate::strings::StringKey;
 use crate::url::{Url, UrlError};
 use proto123_csv::{CsvError, CsvErrorKind};
 use proto123_package::{LeftOut, LoadReport};
+use proto123_xlsx::{XlsxError, XlsxKind};
 
 impl Session {
     /// `file.save`: asks for a name, prefilled with the proposed `.ods` name (FR-017).
@@ -571,16 +572,17 @@ fn load_error_status(name: &str, error: &FileError) -> Status {
     use proto123_package::{LimitKind, PackageError};
     let key = match error {
         FileError::Unsupported(kind) => match kind {
-            Kind::Xlsx => StringKey::StatusLoadXlsxNotYet,
             Kind::MacroXlsx => StringKey::StatusLoadMacroWorkbook,
             Kind::BinaryXlsx | Kind::LegacyBinary => StringKey::StatusLoadBinaryWorkbook,
             Kind::Encrypted => StringKey::StatusLoadEncrypted,
             Kind::NotPackage => StringKey::StatusLoadNotPackage,
-            // `files::decode` reads CSV and TSV, so these kinds never reach this status.
-            Kind::Csv | Kind::Tsv => StringKey::StatusLoadUnsupported,
-            Kind::OtherZip | Kind::Ods => StringKey::StatusLoadUnsupported,
+            // `files::decode` reads these kinds, so they never reach this status.
+            Kind::Xlsx | Kind::Csv | Kind::Tsv | Kind::OtherZip | Kind::Ods => {
+                StringKey::StatusLoadUnsupported
+            }
         },
         FileError::Csv(csv) => return csv_error_status(name, csv),
+        FileError::Xlsx(xlsx) => return xlsx_error_status(name, xlsx),
         FileError::Ods(OdsError::NotSpreadsheet { .. }) => StringKey::StatusLoadNotSpreadsheet,
         FileError::Ods(OdsError::EncryptedPackage | OdsError::Package(PackageError::Encrypted)) => {
             StringKey::StatusLoadEncrypted
@@ -589,6 +591,38 @@ fn load_error_status(name: &str, error: &FileError) -> Status {
             LimitKind::InputSize | LimitKind::Decompressed | LimitKind::Cells | LimitKind::Sheets,
         ))) => StringKey::StatusLoadTooLarge,
         FileError::Ods(_) => StringKey::StatusLoadDamaged,
+    };
+    Status {
+        key,
+        args: StatusArgs {
+            name: Some(name.to_owned()),
+            ..StatusArgs::with_detail(&format!("{error:?}"))
+        },
+        hint: None,
+        kind: StatusKind::Error,
+    }
+}
+
+/// The status for an `.xlsx` workbook that cannot be read (FR-055 to FR-058). The detail names
+/// the typed cause, as the `.ods` status does.
+fn xlsx_error_status(name: &str, error: &XlsxError) -> Status {
+    use proto123_package::{LimitKind, PackageError};
+    let key = match error {
+        XlsxError::Unsupported(kind) => match kind {
+            XlsxKind::Strict => StringKey::StatusLoadStrictWorkbook,
+            XlsxKind::MacroEnabled => StringKey::StatusLoadMacroWorkbook,
+            XlsxKind::Binary | XlsxKind::LegacyBinary => StringKey::StatusLoadBinaryWorkbook,
+            XlsxKind::Encrypted => StringKey::StatusLoadEncrypted,
+        },
+        XlsxError::Package(PackageError::Encrypted) => StringKey::StatusLoadEncrypted,
+        XlsxError::Package(PackageError::Limit(
+            LimitKind::InputSize
+            | LimitKind::Decompressed
+            | LimitKind::Cells
+            | LimitKind::Sheets
+            | LimitKind::TextLength,
+        )) => StringKey::StatusLoadTooLarge,
+        _ => StringKey::StatusLoadDamaged,
     };
     Status {
         key,
@@ -651,6 +685,8 @@ fn left_out_key(kind: LeftOut) -> StringKey {
         LeftOut::MergedCells => StringKey::LeftOutMergedCells,
         LeftOut::Comments => StringKey::LeftOutComments,
         LeftOut::DrawingsAndCharts => StringKey::LeftOutDrawings,
+        LeftOut::ChartOrDialogSheets => StringKey::LeftOutChartSheets,
+        LeftOut::ColumnWidths => StringKey::LeftOutColumnWidths,
         LeftOut::HiddenContent => StringKey::LeftOutHidden,
         LeftOut::RowHeights => StringKey::LeftOutRowHeights,
         LeftOut::NamedRanges => StringKey::LeftOutNamedRanges,

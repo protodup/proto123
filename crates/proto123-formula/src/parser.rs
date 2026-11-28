@@ -1,3 +1,4 @@
+use crate::Flavour;
 use crate::ast::{BinOp, Expr, POSTFIX_BP, PREFIX_BP, SheetRef, SheetSpan, UnOp};
 use crate::lexer::{Op, Tok, Token, lex};
 use proto123_coord::{RefAddr, RefSyntax};
@@ -20,6 +21,10 @@ pub enum ParseErrorKind {
     TooDeep,
     /// A string literal over 32,767 code points (Spec 002 FR-063).
     TextTooLong,
+    /// An `.xlsx` construct with no Proto123 form (contracts/formula-grammar.md §2): structured
+    /// or external references, inline arrays, named expressions, whole columns or rows, or an
+    /// error literal outside the five tokens. The importer keeps the stored value instead.
+    Untranslatable,
 }
 
 /// A syntax error with the character index where it was detected.
@@ -29,7 +34,7 @@ pub struct ParseError {
     pub kind: ParseErrorKind,
 }
 
-pub(crate) fn parse_body(body: &str) -> Result<Expr, ParseError> {
+pub(crate) fn parse_body(body: &str, flavour: Flavour) -> Result<Expr, ParseError> {
     let chars: Vec<char> = body.chars().collect();
     if chars.len() > MAX_LEN {
         return Err(ParseError {
@@ -37,12 +42,13 @@ pub(crate) fn parse_body(body: &str) -> Result<Expr, ParseError> {
             kind: ParseErrorKind::TooLong,
         });
     }
-    let tokens = lex(&chars)?;
+    let tokens = lex(&chars, flavour)?;
     let mut p = Parser {
         tokens,
         i: 0,
         depth: 0,
         end: chars.len(),
+        flavour,
     };
     if p.tokens.is_empty() {
         return Err(ParseError {
@@ -53,6 +59,14 @@ pub(crate) fn parse_body(body: &str) -> Result<Expr, ParseError> {
     let expr = p.parse_bp(0)?;
     match p.peek_token() {
         None => Ok(expr),
+        // A trailing reference or sheet part is a space intersection or a whole-column range
+        // (`A1 B1`, `1:1`), which the `.xlsx` flavour cannot represent.
+        Some(t) if flavour == Flavour::Xlsx && matches!(t.tok, Tok::Colon | Tok::Word(_)) => {
+            Err(ParseError {
+                pos: t.pos,
+                kind: ParseErrorKind::Untranslatable,
+            })
+        }
         Some(t) => Err(ParseError {
             pos: t.pos,
             kind: ParseErrorKind::Unexpected,
@@ -110,7 +124,11 @@ struct Parser {
     i: usize,
     depth: usize,
     end: usize,
+    flavour: Flavour,
 }
+
+/// The `.xlsx` future-function prefixes that are dropped from a function name (contract §2).
+const XLSX_PREFIXES: [&str; 3] = ["_xlfn.", "_xlws.", "_xludf."];
 
 impl Parser {
     fn peek_token(&self) -> Option<&Token> {
@@ -232,6 +250,27 @@ impl Parser {
             }
             Tok::Word(word) => self.parse_word(word),
             Tok::Quoted { name, abs } => {
+                // `'Jan:Mar'!B2` is a range across sheets in the `.xlsx` flavour (FR-056).
+                if self.flavour == Flavour::Xlsx
+                    && matches!(self.peek(), Some(Tok::Bang))
+                    && let Some((first, second)) = name.split_once(':')
+                    && !first.is_empty()
+                    && !second.is_empty()
+                    && !second.contains(':')
+                {
+                    self.bump();
+                    let span = SheetSpan::Across(
+                        SheetRef {
+                            name: first.to_owned(),
+                            abs,
+                        },
+                        SheetRef {
+                            name: second.to_owned(),
+                            abs: false,
+                        },
+                    );
+                    return self.parse_sheet_target(span);
+                }
                 let first = SheetRef { name, abs };
                 if matches!(self.peek(), Some(Tok::Bang)) || self.across_ahead() {
                     self.parse_sheet_led(first)
@@ -415,10 +454,18 @@ impl Parser {
                 }
                 Ok(Expr::ErrorLit(ErrorKind::Ref))
             }
-            RefSyntax::NotARef => {
+            RefSyntax::NotARef => match self.flavour {
                 // A bare name (not a function call) is an unknown name: `#NAME?`.
-                Ok(Expr::ErrorLit(ErrorKind::Name))
-            }
+                Flavour::Canonical => Ok(Expr::ErrorLit(ErrorKind::Name)),
+                // In `.xlsx` it is a named expression, which has no Proto123 form.
+                Flavour::Xlsx => Err(ParseError {
+                    pos: self
+                        .tokens
+                        .get(self.i.saturating_sub(1))
+                        .map_or(0, |t| t.pos),
+                    kind: ParseErrorKind::Untranslatable,
+                }),
+            },
         }
     }
 
@@ -466,6 +513,13 @@ impl Parser {
     }
 
     fn parse_call(&mut self, word: String) -> Result<Expr, ParseError> {
+        let word = match self.flavour {
+            Flavour::Canonical => word,
+            Flavour::Xlsx => XLSX_PREFIXES
+                .iter()
+                .find_map(|prefix| word.strip_prefix(prefix).map(str::to_owned))
+                .unwrap_or(word),
+        };
         // Consume '('.
         self.bump();
         let mut args = Vec::new();

@@ -42,6 +42,14 @@ Every `.ods`, `.xlsx`, and `.csv` file under `corpus/valid/` and `corpus/hostile
 | `corpus/valid/classify.tsv` | The same records as `classify.csv`, tab-separated | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 | `corpus/valid/classify.csv.expect` | Expected cells and warning of `classify.csv` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 | `corpus/valid/classify.tsv.expect` | Expected cells and warning of `classify.tsv` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-basic.xlsx` | Several sheets with shared and inline strings, Booleans, an error, dates, and percentages; ECMA-376 written from the spec | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-basic.xlsx.expect` | Expected cells and warning of `xlsx-basic.xlsx` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-formulas.xlsx` | Relative, absolute, cross-sheet, quoted, across-sheet, shared-block, and `_xlfn.` formulas | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-formulas.xlsx.expect` | Expected cells and values of `xlsx-formulas.xlsx` after recalculation | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-1904.xlsx` | A workbook in the 1904 date system with dates at 0, 1, and 1000 | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-1904.xlsx.expect` | Expected cells of `xlsx-1904.xlsx` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-untranslatable.xlsx` | Array, structured, external, and named formulas and one with no stored value | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/xlsx-untranslatable.xlsx.expect` | Expected cells and warning of `xlsx-untranslatable.xlsx` after load | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 
 ### 3.2 Golden Test Outputs (`crates/proto123-ods/tests/it/golden/`)
 
@@ -75,6 +83,15 @@ Every `.ods`, `.xlsx`, and `.csv` file under `corpus/valid/` and `corpus/hostile
 | `corpus/hostile/concat-doubling.ods` | Concatenation chain past 32,767 characters; loads, row 16 shows #VALUE! | Original clean-room synthetic input | MIT OR Apache-2.0 |
 | `corpus/hostile/bad-crc.ods` | `content.xml` stored with bytes that do not match its CRC-32 | Original clean-room synthetic input | MIT OR Apache-2.0 |
 | `corpus/hostile/doctype-entity.ods` | Document type declaration with an entity; refused | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-truncated.xlsx` | Package cut at 200 bytes; reported as a truncated package | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-encrypted.xlsx` | Compound file with an `EncryptedPackage` stream; refused as encrypted | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-macro.xlsm` | Workbook with a macro-enabled main content type; refused by kind | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-strict.xlsx` | Workbook in the strict OOXML namespace; refused as strict | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-bomb.xlsx` | One sheet part compressed past the decompression budget | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-no-workbook.xlsx` | Root relationships with no office document; refused as a missing workbook | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-missing-sheet-part.xlsx` | Relationship to a sheet part that is not in the package | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/xlsx-sst-out-of-range.xlsx` | Cell refers to shared string 9 in a one-string table | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/legacy.xls` | Compound file without encryption; refused as a legacy binary workbook | Original clean-room synthetic input | MIT OR Apache-2.0 |
 | `corpus/hostile/EXPECT` | Expected rejection per hostile fixture | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 
 ---

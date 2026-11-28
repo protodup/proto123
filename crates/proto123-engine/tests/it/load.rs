@@ -273,7 +273,7 @@ fn corrupt_unsupported_and_mismatched_files_show_their_reason_and_change_nothing
                 "[Content_Types].xml",
                 br#"<Types><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#,
             )]),
-            StringKey::StatusLoadXlsxNotYet,
+            StringKey::StatusLoadDamaged,
         ),
         (
             "macro.xlsm",

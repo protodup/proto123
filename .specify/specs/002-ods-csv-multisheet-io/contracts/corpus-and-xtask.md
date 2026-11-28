@@ -37,7 +37,7 @@ cell Income!D4 typed date 2026-11-26
 cell Summary!A1 protected "of:=[.A1]~[.B1]" -> error #NAME?
 warning left-out "comments, merged cells" protected 1 values 0 csv-unparsed 0
 ```
-`cell` lines compare with `CellContent::same_content` and exact displayed values. Every populated cell of the loaded workbook must be listed: unlisted cells fail the check.
+`cell` lines compare with `CellContent::same_content` and exact displayed values. Every populated cell of the loaded workbook must be listed: unlisted cells fail the check. Kinds are `number`, `text left|right|center`, `bool TRUE|FALSE`, `formula`, `typed date|datetime|time|percent` (dates as ISO 8601 text, others as their number), and `protected`. The `warning` line is optional; when omitted, the load must report nothing (see `corpus/README.md`).
 
 ## 2. `cargo xtask corpus`
 

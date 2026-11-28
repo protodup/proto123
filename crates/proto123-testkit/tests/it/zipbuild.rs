@@ -55,6 +55,25 @@ fn a_default_package_is_a_readable_spreadsheet_with_mimetype_first_and_stored() 
 }
 
 #[test]
+fn an_ooxml_source_gets_no_opendocument_parts() {
+    let dir = fixture(
+        "ooxml-only",
+        &[(
+            "[Content_Types].xml",
+            b"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
+        )],
+    );
+    let bytes = build(&dir).expect("builds");
+    let package = Package::open(&bytes, &ReadLimits::default()).expect("opens");
+    let names: Vec<&str> = package.names().collect();
+    assert_eq!(
+        names,
+        ["[Content_Types].xml"],
+        "no mimetype, content.xml, or manifest"
+    );
+}
+
+#[test]
 fn the_same_directory_builds_the_same_bytes_every_time() {
     let dir = fixture(
         "determinism",

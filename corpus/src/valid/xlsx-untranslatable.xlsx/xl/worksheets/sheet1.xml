@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData><row r="1"><c r="A1"><f t="array" ref="A1">B1:B2</f><v>1</v></c></row><row r="2"><c r="A2"><f>Table1[Col]</f><v>7</v></c></row><row r="3"><c r="A3"><f>[1]Sheet1!A1</f><v>3</v></c></row><row r="4"><c r="A4"><f>TotalTax</f><v>8</v></c></row><row r="5"><c r="A5"><f>TotalTax*2</f></c></row></sheetData></worksheet>
