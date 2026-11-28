@@ -119,6 +119,12 @@ fn right_and_center_labels_carry_their_paragraph_style_and_left_has_none() {
 fn formula_cells_write_their_openformula_and_cached_result() {
     let xml = one_cell("A1", formula("SUM(B1:B2)"), Some(Value::Number(3.0)));
     assert!(xml.contains(r##"table:formula="of:="##));
+    // The `of:` prefix is a namespace prefix: without this declaration LibreOffice reads the
+    // formula as `of:=of:=…` and shows Err:510 (the content root must bind it).
+    assert!(
+        xml.contains(r#"xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2""#),
+        "content.xml must declare the OpenFormula prefix"
+    );
     assert!(xml.contains(r##"office:value-type="float" office:value="3""##));
 
     let xml = one_cell(

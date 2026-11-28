@@ -257,7 +257,7 @@ impl Generator {
 fn content_xml(automatic: &str, spreadsheet: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
-<office:document-content {NS} office:version="1.3"><office:automatic-styles>{automatic}</office:automatic-styles><office:body><office:spreadsheet>{spreadsheet}</office:spreadsheet></office:body></office:document-content>"#
+<office:document-content {NS} xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3"><office:automatic-styles>{automatic}</office:automatic-styles><office:body><office:spreadsheet>{spreadsheet}</office:spreadsheet></office:body></office:document-content>"#
     )
 }
 
