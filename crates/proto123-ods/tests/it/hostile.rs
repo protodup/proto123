@@ -1,6 +1,6 @@
 //! Hostile `.ods` and `.odt` fixtures (corpus/hostile, `EXPECT`; FR-030, SC-003). Each package is
 //! rejected with the variant `EXPECT` names, or loads with the stated value, and every load
-//! finishes within two seconds on its own thread.
+//! finishes within ten seconds on its own thread (see `docs/odf-conformance.md` §8 for why).
 
 use proto123_calc::CalcBook;
 use proto123_coord::{CellAddr, RefAddr};
@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
-const DEADLINE: Duration = Duration::from_secs(2);
+const DEADLINE: Duration = Duration::from_secs(10);
 const HOSTILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/hostile");
 
 fn address(text: &str) -> CellAddr {

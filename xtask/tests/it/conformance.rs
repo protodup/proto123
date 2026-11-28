@@ -66,10 +66,13 @@ fn deflated_mimetype(workbook: &Workbook) -> Vec<u8> {
     writer.finish(0x0021_0000)
 }
 
-/// A loader that takes longer than the two-second deadline on the bomb fixture.
+/// The deadline the timeout test runs under: short, so the test stays quick.
+const SHORT_DEADLINE: Duration = Duration::from_millis(300);
+
+/// A loader that takes longer than `SHORT_DEADLINE` on the bomb fixture.
 fn slow_on_bomb(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
     if name == "bomb.ods" {
-        std::thread::sleep(Duration::from_secs(3));
+        std::thread::sleep(Duration::from_secs(1));
     }
     files::decode(name, bytes)
 }
@@ -90,7 +93,7 @@ fn a_deflated_mimetype_fails_the_writer_rule_by_name() {
     let _serial = serial();
     let hooks = Hooks {
         write: deflated_mimetype,
-        load: files::decode,
+        ..Hooks::standard()
     };
     let report = run(&repo(), &hooks);
     assert!(
@@ -185,17 +188,18 @@ fn a_hostile_fixture_with_the_wrong_variant_fails_naming_both() {
 }
 
 #[test]
-fn a_loader_that_sleeps_past_two_seconds_fails_as_a_timeout() {
+fn a_loader_that_outlasts_the_deadline_fails_as_a_timeout() {
     let _serial = serial();
     let hooks = Hooks {
-        write: |workbook| files::encode(workbook, proto123_engine::UtcMillis(SAVE_TIME)),
         load: slow_on_bomb,
+        deadline: SHORT_DEADLINE,
+        ..Hooks::standard()
     };
     let report = run(&repo(), &hooks);
     assert!(
         report
             .failures
-            .contains(&"hostile/bomb.ods: took longer than 2 s".to_owned()),
+            .contains(&"hostile/bomb.ods: took longer than 0.3 s".to_owned()),
         "{:#?}",
         report.failures
     );
