@@ -1,5 +1,6 @@
 use cargo_metadata::{DependencyKind, MetadataCommand};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::Path;
 use std::process::{Command, ExitCode};
 use xtask::layers::{Dep, Pkg, check};
 
@@ -7,6 +8,7 @@ const USAGE: &str = "usage: cargo xtask <command>
 
 commands:
   layers         check the L0-L6 dependency DAG (contracts/xtask.md)
+  corpus         rebuild corpus/ from corpus/src/ (--check: exit 1 on stale fixtures)
   menu-commands  verify every menu entry maps to a live CommandId
   wasm           build L0-L5 + trunk release bundle and report .wasm size
   docker-check   build container image and verify WASM Content-Type
@@ -16,6 +18,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("layers") => layers_command(),
+        Some("corpus") => corpus_command(args.get(1).map(String::as_str)),
         Some("menu-commands") => xtask::menu::run(),
         Some("wasm") => xtask::wasm::run(),
         Some("docker-check") => xtask::docker::run(),
@@ -92,6 +95,20 @@ fn ci_command() -> ExitCode {
 
     println!("ci: ok");
     ExitCode::SUCCESS
+}
+
+/// `corpus` and `corpus --check`, run at the repository root that `xtask/` sits under.
+fn corpus_command(flag: Option<&str>) -> ExitCode {
+    let check = match flag {
+        None => false,
+        Some("--check") => true,
+        Some(_) => {
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    xtask::corpus::run(&root, check)
 }
 
 fn layers_command() -> ExitCode {

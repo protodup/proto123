@@ -1,3 +1,22 @@
 unterminated.csv UnterminatedQuote line 2
 invalid-utf8.csv InvalidUtf8 line 2
 too-many-columns.csv TooManyColumns line 2
+truncated.ods Package(Truncated)
+not-a-zip.ods Package(NotZip)
+mimetype-deflated.ods MimetypeCompressed
+mimetype-second.ods MimetypeNotFirst
+mimetype-wrong.ods MimetypeWrongBytes
+mimetype-extra-field.ods MimetypeExtraField
+text-document.odt NotSpreadsheet { media_type: "application/vnd.oasis.opendocument.text" }
+encrypted.ods Package(Encrypted)
+bomb.ods Package(Limit(Decompressed))
+deep-xml.ods Package(Limit(XmlDepth))
+repeat-past-grid.ods ok-empty
+too-many-cells.ods Package(Limit(Cells))
+too-many-sheets.ods Package(Limit(Sheets))
+duplicate-sheets.ods DuplicateSheetName("Dup")
+cyclic.ods ok-circ
+long-text.ods Package(Limit(TextLength))
+concat-doubling.ods ok-value
+bad-crc.ods Package(Corrupt("CRC-32 mismatch"))
+doctype-entity.ods Package(Xml(Doctype))

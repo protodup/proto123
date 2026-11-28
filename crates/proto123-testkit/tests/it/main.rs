@@ -4,3 +4,5 @@ mod fake_host;
 mod odf;
 #[cfg(test)]
 mod suite;
+#[cfg(test)]
+mod zipbuild;

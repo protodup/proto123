@@ -11,5 +11,6 @@ workspace = true
 
 [dependencies]
 proto123-engine = { path = "../crates/proto123-engine" }
+proto123-testkit = { path = "../crates/proto123-testkit" }
 cargo_metadata = { workspace = true }
 flate2 = { workspace = true }

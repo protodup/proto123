@@ -273,7 +273,7 @@ pub fn text(key: StringKey) -> &'static str {
         StringKey::StatusLoadUnsupported => "{name} is not a file type Proto123 can open",
         StringKey::StatusLoadNotSpreadsheet => "{name} is not a spreadsheet",
         StringKey::StatusLoadEncrypted => "{name} is encrypted and cannot be opened",
-        StringKey::StatusLoadTooLarge => "{name} is too large to open",
+        StringKey::StatusLoadTooLarge => "{name} is too large to open ({detail})",
         StringKey::StatusLoadDamaged => "{name} is damaged or not a valid .ods file ({detail})",
         StringKey::DiagFileNameEmpty => "Enter a file name",
         StringKey::StatusPushFailed => "Push to the server failed: {detail}",

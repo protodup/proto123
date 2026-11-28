@@ -6,10 +6,12 @@
 #[cfg(test)]
 mod hunt {
     use proto123_coord::{CellAddr, MAX_COL, MAX_ROW, SheetId};
+    use proto123_engine::files::encode;
     use proto123_engine::{
-        CaretKey, Command, CommandId, HomeKind, HostKind, IoError, PromptButton, REGISTRY, Session,
-        SheetHit, TextKind, Then,
+        CaretKey, Command, CommandId, Effect, HomeKind, HostKind, IoError, PromptButton, REGISTRY,
+        Session, SheetHit, StatusKind, TextKind, Then, UtcMillis,
     };
+    use proto123_package::{Budget, Package, PackageWriter, ReadLimits};
     use proto123_theme::{GlyphSet, GridMetrics, ThemeId, high_contrast};
     use proto123_tui::{Button, InputMapper, Key, LayoutMap, Mods, Pos, RawEvent, RawKind, render};
     use ratatui::buffer::Buffer;
@@ -380,5 +382,201 @@ mod hunt {
             assert!(seen.contains(&spec.id), "untested CommandId {:?}", spec.id);
         }
         assert!(s.active().row() <= MAX_ROW);
+    }
+
+    const NOW: UtcMillis = UtcMillis(1_700_000_000_000);
+    const DOS_TIME: u32 = 0x0021_0000;
+    /// Largest repeat count a `number-…-repeated` attribute can hold.
+    const MAX_REPEAT: &str = "4294967295";
+
+    /// Every regular file under `dir`, sorted, with its bytes.
+    fn corpus_files(dir: &str) -> Vec<(String, Vec<u8>)> {
+        let root = format!("{}/../../corpus/{dir}", env!("CARGO_MANIFEST_DIR"));
+        let mut names: Vec<String> = std::fs::read_dir(&root)
+            .expect("corpus directory")
+            .map(|entry| {
+                entry
+                    .expect("corpus entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .filter(|name| !name.ends_with(".expect") && name != "EXPECT" && name != "README.md")
+            .collect();
+        names.sort();
+        names
+            .into_iter()
+            .map(|name| {
+                let bytes = std::fs::read(format!("{root}/{name}")).expect("corpus file");
+                (name, bytes)
+            })
+            .collect()
+    }
+
+    /// What a failed open must leave as it was (SC-009): the workbook, undo and redo, unsaved.
+    fn snapshot(s: &Session) -> (Vec<u8>, bool, bool, bool) {
+        (
+            encode(s.calc().workbook(), NOW),
+            s.can_undo(),
+            s.can_redo(),
+            s.document().unsaved,
+        )
+    }
+
+    /// Opens `name` with `bytes` as the host would natively, over unsaved work, and checks that a
+    /// failed open changes nothing. Panics only on a defect.
+    fn open_bytes(name: &str, bytes: Vec<u8>) {
+        let mut s = Session::new(high_contrast(), HostKind::Native);
+        s.dispatch(Command::CellBeginEntry('7'));
+        s.dispatch(Command::CellCommitEdit(Then::Stay));
+        s.dispatch(Command::FileOpen);
+        s.dispatch(Command::PromptFocus(PromptButton::Yes));
+        s.dispatch(Command::PromptSubmit);
+        for c in name.chars() {
+            s.dispatch(Command::PromptInput(c));
+        }
+        s.dispatch(Command::PromptSubmit);
+        let token = s
+            .take_effects(NOW)
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::ReadFile { token, .. } => Some(token),
+                _ => None,
+            })
+            .expect("a read is pending");
+        let before = snapshot(&s);
+        s.dispatch(Command::IoLoaded {
+            token,
+            name: name.to_owned(),
+            bytes,
+            resolved: None,
+        });
+        let failed = s
+            .status()
+            .is_some_and(|status| status.kind == StatusKind::Error);
+        if failed {
+            assert_eq!(
+                snapshot(&s),
+                before,
+                "a failed open of {name} changed the session"
+            );
+        }
+    }
+
+    /// The package with every repeat count set to the maximum, or `None` when `bytes` is not a
+    /// ZIP package. Each part is inflated and written again, so the counts are real XML.
+    fn repeats_at_max(bytes: &[u8]) -> Option<Vec<u8>> {
+        let limits = ReadLimits::default();
+        let package = Package::open(bytes, &limits).ok()?;
+        let names: Vec<String> = package.names().map(str::to_owned).collect();
+        let mut budget = Budget::new(limits.decompressed_bytes);
+        let mut writer = PackageWriter::new();
+        for name in names {
+            let data = package.read(&name, &mut budget).ok()?;
+            let data = maximise_repeats(&data);
+            if name == "mimetype" {
+                writer.add_stored(&name, &data);
+            } else {
+                writer.add_deflated(&name, &data);
+            }
+        }
+        Some(writer.finish(DOS_TIME))
+    }
+
+    /// Replaces each `number-…-repeated="…"` count in `xml` with the maximum.
+    fn maximise_repeats(xml: &[u8]) -> Vec<u8> {
+        let mut text = String::from_utf8_lossy(xml).into_owned();
+        for key in ["number-columns-repeated=\"", "number-rows-repeated=\""] {
+            let mut out = String::new();
+            let mut rest = text.as_str();
+            while let Some(at) = rest.find(key) {
+                let (head, tail) = rest.split_at(at + key.len());
+                out.push_str(head);
+                match tail.find('"') {
+                    Some(end) => {
+                        out.push_str(MAX_REPEAT);
+                        rest = tail.split_at(end).1;
+                    }
+                    None => {
+                        rest = tail;
+                        break;
+                    }
+                }
+            }
+            out.push_str(rest);
+            text = out;
+        }
+        text.into_bytes()
+    }
+
+    /// Seeded mutations of a valid file: bit flips, truncations, and repeat counts at the maximum.
+    fn mutants(bytes: &[u8], rng: &mut Lcg) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        if bytes.is_empty() {
+            return out;
+        }
+        for _ in 0..64 {
+            let at = usize::try_from(rng.next()).unwrap_or(0) % bytes.len();
+            let bit = 1u8 << (rng.next() % 8);
+            let mut flipped = bytes.to_vec();
+            if let Some(byte) = flipped.get_mut(at) {
+                *byte ^= bit;
+            }
+            out.push(flipped);
+        }
+        for _ in 0..16 {
+            let keep = usize::try_from(rng.next()).unwrap_or(0) % bytes.len();
+            out.push(bytes.get(..keep).unwrap_or_default().to_vec());
+        }
+        out.extend(repeats_at_max(bytes));
+        out
+    }
+
+    #[test]
+    #[ignore = "hostile-input sweep; run with --ignored"]
+    fn every_hostile_file_and_mutated_valid_fixture_opens_without_panic_or_change_on_failure() {
+        for (name, bytes) in corpus_files("hostile") {
+            open_bytes(&name, bytes);
+        }
+        let mut rng = Lcg(0x5EED_F00D);
+        for (name, bytes) in corpus_files("valid") {
+            if name.ends_with(".expect") {
+                continue;
+            }
+            open_bytes(&name, bytes.clone());
+            for mutant in mutants(&bytes, &mut rng) {
+                open_bytes(&name, mutant);
+            }
+        }
+    }
+
+    /// The mutator behind the repeat-count mutants is itself checked, so the sweep's mutants
+    /// are real: every count becomes the maximum, and nothing else changes.
+    #[test]
+    fn repeat_mutant_sets_every_repeat_count_to_the_maximum() {
+        let xml = br#"<r><c table:number-columns-repeated="3"/><row table:number-rows-repeated="2"/><x y="1"/></r>"#;
+        let changed = String::from_utf8(maximise_repeats(xml)).expect("utf-8");
+        assert_eq!(
+            changed,
+            r#"<r><c table:number-columns-repeated="4294967295"/><row table:number-rows-repeated="4294967295"/><x y="1"/></r>"#
+        );
+    }
+
+    #[test]
+    fn repeat_mutant_of_a_package_rewrites_the_parts_and_skips_other_files() {
+        let mut writer = PackageWriter::new();
+        writer.add_stored(
+            "mimetype",
+            b"application/vnd.oasis.opendocument.spreadsheet",
+        );
+        writer.add_deflated("content.xml", br#"<c table:number-columns-repeated="2"/>"#);
+        let package = writer.finish(DOS_TIME);
+        let mutant = repeats_at_max(&package).expect("a package");
+        let opened = Package::open(&mutant, &ReadLimits::default()).expect("opens");
+        let content = opened
+            .read("content.xml", &mut Budget::new(u64::MAX))
+            .expect("reads");
+        assert!(String::from_utf8_lossy(&content).contains("4294967295"));
+        assert!(repeats_at_max(b"id,name\n1,a\n").is_none());
     }
 }

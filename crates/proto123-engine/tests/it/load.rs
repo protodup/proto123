@@ -7,7 +7,7 @@ use proto123_engine::files::encode;
 use proto123_engine::url::Url;
 use proto123_engine::{
     Command, ConfirmKind, Effect, FetchMode, HostKind, IoError, Mode, PendingKind, Prompt,
-    PromptButton, Session, Source, StringKey, Then, UtcMillis,
+    PromptButton, Session, Source, StatusKind, StringKey, Then, UtcMillis,
 };
 use proto123_model::{CellContent, Workbook};
 use proto123_package::PackageWriter;
@@ -594,4 +594,53 @@ fn quit_is_not_a_web_action() {
     s.dispatch(Command::AppQuit);
     assert!(effects(&mut s).is_empty());
     assert_eq!(status_key(&s), Some(StringKey::StatusNotAvailable));
+}
+
+/// The corpus file `name` in `corpus/hostile`.
+fn hostile(name: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/../../corpus/hostile/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .expect("hostile fixture")
+}
+
+#[test]
+fn a_package_over_a_limit_names_that_limit_and_leaves_unsaved_edits_alone() {
+    // Each file breaks one limit of `ReadLimits` (corpus/hostile, EXPECT).
+    let cases = [
+        ("bomb.ods", "Limit(Decompressed)"),
+        ("deep-xml.ods", "Limit(XmlDepth)"),
+        ("too-many-cells.ods", "Limit(Cells)"),
+    ];
+    for (name, limit) in cases {
+        let mut s = session();
+        dirty(&mut s);
+        let before = snapshot(&s);
+        s.dispatch(Command::FileOpen);
+        s.dispatch(Command::PromptOpenText {
+            kind: proto123_engine::TextKind::OpenPath,
+            initial: String::new(),
+        });
+        type_prompt(&mut s, name);
+        s.dispatch(Command::PromptSubmit);
+        let token = match effects(&mut s).as_slice() {
+            [Effect::ReadFile { token, .. }] => *token,
+            other => panic!("expected a read for {name}, got {other:?}"),
+        };
+        s.dispatch(Command::IoLoaded {
+            token,
+            name: name.to_owned(),
+            bytes: hostile(name),
+            resolved: Some(format!("/home/user/{name}")),
+        });
+        let status = s.status().expect("a status");
+        assert_eq!(status.kind, StatusKind::Error, "{name}");
+        let message = status.message();
+        assert!(
+            message.contains(limit),
+            "{name} must name {limit}: {message}"
+        );
+        assert_eq!(snapshot(&s), before, "{name} must change nothing");
+    }
 }

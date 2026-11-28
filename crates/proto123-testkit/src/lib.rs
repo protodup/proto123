@@ -4,6 +4,7 @@
 pub mod fake_host;
 pub mod odf;
 pub mod scenarios;
+pub mod zipbuild;
 
 use crate::fake_host::FakeHost;
 use proto123_coord::CellAddr;

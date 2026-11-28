@@ -907,6 +907,7 @@ name = "proto123-ods"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "proto123-calc",
  "proto123-coord",
  "proto123-formula",
  "proto123-model",
@@ -956,9 +957,12 @@ dependencies = [
 name = "proto123-testkit"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
+ "miniz_oxide",
  "proto123-coord",
  "proto123-engine",
  "proto123-model",
+ "proto123-ods",
  "proto123-package",
  "proto123-theme",
  "proto123-tui",
@@ -1867,6 +1871,7 @@ dependencies = [
  "cargo_metadata",
  "flate2",
  "proto123-engine",
+ "proto123-testkit",
 ]
 
 [[package]]

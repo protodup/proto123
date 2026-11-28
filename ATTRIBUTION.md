@@ -56,6 +56,25 @@ Every `.ods`, `.xlsx`, and `.csv` file under `corpus/valid/` and `corpus/hostile
 | `corpus/hostile/unterminated.csv` | Unterminated quoted field; rejected at the line where it began | Original clean-room synthetic input | MIT OR Apache-2.0 |
 | `corpus/hostile/invalid-utf8.csv` | Byte that is not UTF-8; rejected at its line | Original clean-room synthetic input | MIT OR Apache-2.0 |
 | `corpus/hostile/too-many-columns.csv` | Row with more fields than the grid holds; rejected at its line | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/truncated.ods` | Archive cut at 200 bytes; no end record, so the reader reports it truncated | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/not-a-zip.ods` | Plain text under a spreadsheet name; not a ZIP package | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/mimetype-deflated.ods` | `mimetype` entry DEFLATE-compressed; refused as compressed | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/mimetype-second.ods` | `content.xml` written before `mimetype`; refused as not first | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/mimetype-wrong.ods` | `mimetype` holds `text/plain`; refused as wrong bytes | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/mimetype-extra-field.ods` | `mimetype` local header carries an extra field | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/text-document.odt` | Text-document package under an `.odt` name; reported as not a spreadsheet | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/encrypted.ods` | `content.xml` marked encrypted; refused as encrypted | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/bomb.ods` | One highly compressible XML comment past the decompression budget | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/deep-xml.ods` | Elements nested 200 deep; refused at the XML depth limit | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/repeat-past-grid.ods` | Empty cell repeats past the grid edge; loads with no populated cells | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/too-many-cells.ods` | One cell more than the populated-cell limit | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/too-many-sheets.ods` | 257 empty sheets; refused at the sheet limit | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/duplicate-sheets.ods` | Two sheets named "Dup"; refused as duplicate names | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/cyclic.ods` | Two formulas that refer to each other; loads and shows #CIRC! | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/long-text.ods` | One text cell of 40,000 characters; refused at the text limit | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/concat-doubling.ods` | Concatenation chain past 32,767 characters; loads, row 16 shows #VALUE! | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/bad-crc.ods` | `content.xml` stored with bytes that do not match its CRC-32 | Original clean-room synthetic input | MIT OR Apache-2.0 |
+| `corpus/hostile/doctype-entity.ods` | Document type declaration with an entity; refused | Original clean-room synthetic input | MIT OR Apache-2.0 |
 | `corpus/hostile/EXPECT` | Expected rejection per hostile fixture | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 
 ---

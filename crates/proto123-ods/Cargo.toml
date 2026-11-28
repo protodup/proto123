@@ -18,3 +18,4 @@ chrono = { workspace = true }
 
 [dev-dependencies]
 proto123-testkit = { path = "../proto123-testkit" }
+proto123-calc = { path = "../proto123-calc" }
