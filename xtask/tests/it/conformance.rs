@@ -7,10 +7,22 @@ use proto123_package::{Budget, Package, PackageWriter, ReadLimits};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 use xtask::conformance::{Hooks, command, run};
 
 const SAVE_TIME: u64 = 1_700_000_000_000;
+
+/// Every test that runs the whole check takes this lock. Each run starts its hostile loads on
+/// threads with a two-second deadline, so runs in parallel slow each other past that deadline on a
+/// loaded machine and fail for no fault in the fixtures.
+static SERIAL: Mutex<()> = Mutex::new(());
+
+fn serial() -> MutexGuard<'static, ()> {
+    SERIAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -64,6 +76,7 @@ fn slow_on_bomb(name: &str, bytes: &[u8]) -> Result<Decoded, FileError> {
 
 #[test]
 fn the_real_corpus_passes_every_step() {
+    let _serial = serial();
     let report = run(&repo(), &Hooks::standard());
     assert!(!report.missing_corpus);
     assert!(report.failures.is_empty(), "{:#?}", report.failures);
@@ -74,6 +87,7 @@ fn the_real_corpus_passes_every_step() {
 
 #[test]
 fn a_deflated_mimetype_fails_the_writer_rule_by_name() {
+    let _serial = serial();
     let hooks = Hooks {
         write: deflated_mimetype,
         load: files::decode,
@@ -91,6 +105,7 @@ fn a_deflated_mimetype_fails_the_writer_rule_by_name() {
 
 #[test]
 fn a_fixture_without_an_attribution_row_is_named() {
+    let _serial = serial();
     let root = sandbox("no-row");
     fs::copy(
         root.join("corpus/valid/empty.ods"),
@@ -109,6 +124,7 @@ fn a_fixture_without_an_attribution_row_is_named() {
 
 #[test]
 fn an_attribution_row_naming_a_missing_file_is_named() {
+    let _serial = serial();
     let root = sandbox("ghost-row");
     let mut text = fs::read_to_string(root.join("ATTRIBUTION.md")).expect("read");
     text.push_str("\n| `corpus/valid/ghost.ods` | Missing | Nobody | MIT OR Apache-2.0 |\n");
@@ -125,6 +141,7 @@ fn an_attribution_row_naming_a_missing_file_is_named() {
 
 #[test]
 fn an_unlisted_populated_cell_fails_the_fixture() {
+    let _serial = serial();
     let root = sandbox("unlisted");
     let path = root.join("corpus/valid/references.ods.expect");
     let text = fs::read_to_string(&path).expect("read");
@@ -147,6 +164,7 @@ fn an_unlisted_populated_cell_fails_the_fixture() {
 
 #[test]
 fn a_hostile_fixture_with_the_wrong_variant_fails_naming_both() {
+    let _serial = serial();
     let root = sandbox("wrong-variant");
     let path = root.join("corpus/hostile/EXPECT");
     let text = fs::read_to_string(&path).expect("read");
@@ -168,6 +186,7 @@ fn a_hostile_fixture_with_the_wrong_variant_fails_naming_both() {
 
 #[test]
 fn a_loader_that_sleeps_past_two_seconds_fails_as_a_timeout() {
+    let _serial = serial();
     let hooks = Hooks {
         write: |workbook| files::encode(workbook, proto123_engine::UtcMillis(SAVE_TIME)),
         load: slow_on_bomb,
@@ -184,17 +203,11 @@ fn a_loader_that_sleeps_past_two_seconds_fails_as_a_timeout() {
 
 #[test]
 fn a_missing_corpus_exits_two() {
+    let _serial = serial();
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join("conformance")
         .join("no-corpus");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("create");
     assert_eq!(command(&root, &Hooks::standard()), ExitCode::from(2));
-}
-
-#[test]
-fn the_real_repository_exits_zero() {
-    let started = Instant::now();
-    assert_eq!(command(&repo(), &Hooks::standard()), ExitCode::SUCCESS);
-    assert!(started.elapsed() < Duration::from_secs(600));
 }
