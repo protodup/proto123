@@ -87,8 +87,8 @@ learning barrier for users who never used a TUI.
   recalculate faithfully and open without warnings in ODF-compliant suites (LibreOffice Calc,
   Collabora, Microsoft Excel).
 - **Fidelity**: Export MUST preserve cell value types (number, string, boolean, date, percentage,
-  currency), multiple sheets, and formulas. Import of `.xlsx` and `.csv` is supported as input;
-  output is always ODS.
+  currency), multiple sheets, and formulas. Import of `.csv` is supported as input; output is
+  always ODS.
 
 **Rationale**: An open, standardized native format guarantees users own their data and can move
 it to any compliant suite without loss.
@@ -102,7 +102,7 @@ it to any compliant suite without loss.
   plus the chosen WASM bundler).
 - **Docker execution**: The project MUST ship a lightweight, reproducible multi-stage `Dockerfile`
   that builds the web assets and serves them with the correct `application/wasm` MIME type.
-- **Remote loading**: Both targets MUST load `.ods`, `.xlsx`, or `.csv` files from a user-supplied
+- **Remote loading**: Both targets MUST load `.ods` or `.csv` files from a user-supplied
   URL into the core (web: `fetch` → `Uint8Array` → WASM linear memory; native: HTTP client). The
   native target MUST also open files from the local filesystem. Failures (network, CORS,
   unsupported or corrupt file) MUST be reported to the user without losing current work.
@@ -197,4 +197,12 @@ pixel-to-TUI and cell-to-element hit-testing, and `.ods` generation with round-t
   Quality Gates above. Any justified deviation MUST be recorded in the plan's Complexity Tracking
   with the reason and the simpler alternative that was rejected.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-11-25
+**Version**: 2.0.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-11-28
+
+**Amendment 2.0.0 (2026-11-28, MAJOR)**: Principle IV and Principle V no longer require `.xlsx`
+import; the requirement is removed, so `.ods` and `.csv` are the only accepted inputs. Motivation:
+the `.xlsx` reader was the largest codec in the wasm build and pushed it past the +150 KiB gzip
+ceiling (Spec 002 R22); removing it brings the build to +141.6 KiB. Migration impact: a `.xlsx`
+file is refused with "not a file type Proto123 can open" (or "not a valid spreadsheet package" when
+damaged). Users convert such files to `.ods` or `.csv` in a spreadsheet suite. Spec 002 User
+Story 8 is removed; its code and corpus are gone, and its tasks are kept as history.
