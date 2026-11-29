@@ -1,0 +1,16 @@
+# Expected result of conditional-text.ods after recalculation: IF, CONCATENATE, and the logical
+# constants written as OpenFormula TRUE() and FALSE() (spec 003, contract §2 and §3).
+sheets Cond
+cell Cond!A1 formula "=IF(B1=0,B2,\"\")" -> number 7
+cell Cond!A2 formula "=IF(B1<>0,B2,\"\")" -> text ""
+cell Cond!A3 formula "=IF(B1<>0,B2)" -> bool FALSE
+cell Cond!A4 formula "=IF(B2>10,\"high\",IF(B2>5,\"mid\",\"low\"))" -> text "mid"
+cell Cond!A5 formula "=SUM(A1:A2)" -> number 7
+cell Cond!A6 formula "=CONCATENATE(B3,\" - \",B4,\" \",B1=0,B5)" -> text "Rent - 1200 TRUE"
+cell Cond!A7 formula "=TRUE" -> bool TRUE
+cell Cond!A8 formula "=FALSE" -> bool FALSE
+cell Cond!A9 formula "=CONCATENATE(B3,NOSUCH(B4))" -> error #NAME?
+cell Cond!B1 number 0
+cell Cond!B2 number 7
+cell Cond!B3 text left "Rent"
+cell Cond!B4 number 1200

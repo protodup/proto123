@@ -210,3 +210,134 @@ fn concatenation_past_the_text_limit_is_value_error() {
         .on_host("A2", text(&half));
     assert!(matches!(run("A1&A2", &s), Value::Text(t) if t.chars().count() == MAX_TEXT / 2 * 2));
 }
+
+// ---- IF and CONCATENATE (spec 003, US1 and US2) ----
+
+#[test]
+fn if_returns_the_chosen_branch_with_its_type() {
+    let s = Book::single()
+        .on_host("A1", num(0.0))
+        .on_host("B1", num(7.0));
+    assert_eq!(run("IF(A1=0;B1;\"\")", &s), num(7.0));
+    assert_eq!(run("IF(A1<>0;B1;\"\")", &s), text(""));
+    assert_eq!(run("IF(TRUE();\"x\";1)", &s), text("x"));
+    assert_eq!(run("IF(FALSE();1;TRUE)", &s), Value::Bool(true));
+    assert_eq!(run("IF(1>0;1/0;2)", &s), err(ErrorKind::Div0));
+    assert_eq!(run("if(1>0;1;2)", &s), num(1.0));
+}
+
+#[test]
+fn if_with_two_arguments_gives_false_when_the_condition_is_false() {
+    let s = Book::single().on_host("A1", num(1.0));
+    assert_eq!(run("IF(A1>5;\"big\")", &s), Value::Bool(false));
+    assert_eq!(run("IF(A1<5;\"small\")", &s), text("small"));
+}
+
+#[test]
+fn nested_if_picks_the_middle_branch() {
+    let s = Book::single().on_host("A1", num(7.0));
+    assert_eq!(
+        run("IF(A1>10;\"high\";IF(A1>5;\"mid\";\"low\"))", &s),
+        text("mid")
+    );
+}
+
+#[test]
+fn if_condition_rules_follow_the_data_model() {
+    let s = Book::single()
+        .on_host("A1", Value::Bool(true))
+        .on_host("B1", num(0.0));
+    assert_eq!(run("IF(C1;1;2)", &s), num(2.0), "empty is FALSE");
+    assert_eq!(run("IF(B1;1;2)", &s), num(2.0), "zero is FALSE");
+    assert_eq!(run("IF(5;1;2)", &s), num(1.0), "nonzero is TRUE");
+    assert_eq!(run("IF(A1;1;2)", &s), num(1.0), "Boolean is itself");
+    assert_eq!(run("IF(\"5\";1;2)", &s), err(ErrorKind::Value));
+    assert_eq!(run("IF(\"\";1;2)", &s), err(ErrorKind::Value));
+    assert_eq!(run("IF(\"TRUE\";1;2)", &s), err(ErrorKind::Value));
+    assert_eq!(run("IF(1/0;1;2)", &s), err(ErrorKind::Div0));
+}
+
+#[test]
+fn if_skips_the_branch_not_taken() {
+    let s = Book::single();
+    assert_eq!(run("IF(TRUE();1;1/0)", &s), num(1.0));
+    assert_eq!(run("IF(TRUE();NOSUCH();1)", &s), err(ErrorKind::Name));
+    assert_eq!(run("IF(FALSE();NOSUCH();1)", &s), num(1.0));
+    assert_eq!(run("IF(TRUE();1;A1:A3)", &s), num(1.0));
+}
+
+#[test]
+fn if_rejects_bad_arity_and_range_arguments() {
+    let s = Book::single().on_host("A1", num(1.0));
+    assert_eq!(run("IF(1)", &s), err(ErrorKind::Value));
+    assert_eq!(run("IF(1;2;3;4)", &s), err(ErrorKind::Value));
+    assert_eq!(run("IF(A1:A3;1;2)", &s), err(ErrorKind::Value));
+    assert_eq!(run("IF(TRUE();A1:A3;1)", &s), err(ErrorKind::Value));
+}
+
+#[test]
+fn if_in_a_sum_and_an_unknown_function_in_a_taken_branch() {
+    let s = Book::single().on_host("A1", num(-5.0));
+    assert_eq!(run("SUM(IF(A1<0;0;A1);IF(A1<0;0;A1))", &s), num(0.0));
+    assert_eq!(run("IF(TRUE();NOSUCH(1);2)", &s), err(ErrorKind::Name));
+}
+
+#[test]
+fn concatenate_joins_like_the_ampersand_operator() {
+    let s = Book::single()
+        .on_host("A1", text("Rent"))
+        .on_host("B1", num(1200.0));
+    assert_eq!(run("CONCATENATE(A1;\" - \";B1)", &s), text("Rent - 1200"));
+    assert_eq!(run("CONCATENATE(5)", &s), text("5"));
+    assert_eq!(run("CONCATENATE(\"x\";C1)", &s), text("x"));
+    assert_eq!(run("CONCATENATE(TRUE;FALSE)", &s), text("TRUEFALSE"));
+}
+
+#[test]
+fn concatenate_passes_on_errors_and_rejects_bad_arguments() {
+    let s = Book::single().on_host("A1", err(ErrorKind::Div0));
+    assert_eq!(run("CONCATENATE(\"x\";A1)", &s), err(ErrorKind::Div0));
+    assert_eq!(
+        run("CONCATENATE(\"x\";NOSUCH(1))", &s),
+        err(ErrorKind::Name)
+    );
+    assert_eq!(run("CONCATENATE()", &s), err(ErrorKind::Value));
+    let r = Book::single().on_host("A1", num(1.0));
+    assert_eq!(run("CONCATENATE(A1:A3)", &r), err(ErrorKind::Value));
+}
+
+#[test]
+fn concatenate_matches_the_ampersand_chain_on_mixed_arguments() {
+    let s = Book::single()
+        .on_host("A1", num(2.5))
+        .on_host("A2", Value::Bool(false))
+        .on_host("A3", text("t"))
+        .on_host("A4", err(ErrorKind::Ref))
+        .on_host("A5", err(ErrorKind::Div0));
+    let cases = [
+        ("A1", "A2", "A3"),
+        ("A3", "B9", "A1"),
+        ("A1", "A4", "A5"),
+        ("A5", "A4", "A1"),
+    ];
+    for (x, y, z) in cases {
+        let joined = run(&format!("CONCATENATE({x};{y};{z})"), &s);
+        let chain = run(&format!("\"\"&{x}&{y}&{z}"), &s);
+        assert_eq!(joined, chain, "CONCATENATE({x};{y};{z})");
+    }
+}
+
+#[test]
+fn concatenate_result_longer_than_the_limit_is_value_error() {
+    let long = "x".repeat(MAX_TEXT);
+    let s = Book::single().on_host("A1", text(&long));
+    assert_eq!(run("CONCATENATE(A1;\"y\")", &s), err(ErrorKind::Value));
+}
+
+#[test]
+fn logical_constants_compare_and_compute() {
+    let s = Book::single();
+    assert_eq!(run("FALSE()", &s), Value::Bool(false));
+    assert_eq!(run("FALSE()+1", &s), num(1.0));
+    assert_eq!(run("IF(1>2;1)=FALSE()", &s), Value::Bool(true));
+}

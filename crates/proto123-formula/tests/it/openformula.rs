@@ -158,3 +158,46 @@ fn protected_formula_keeps_its_source_and_shows_name_error() {
     );
     assert!(ProtectedFormula::new("=A1".to_owned()).is_none());
 }
+
+#[test]
+fn logical_constants_print_as_empty_calls_in_openformula() {
+    for (expr, body) in [
+        (canonical_expr("TRUE"), "TRUE()"),
+        (canonical_expr("FALSE"), "FALSE()"),
+    ] {
+        assert_eq!(print_of(&expr), body);
+        assert_eq!(parse_of(&print_of(&expr)).unwrap(), expr);
+    }
+}
+
+#[test]
+fn if_concatenate_and_logical_arithmetic_round_trip_through_openformula() {
+    for body in [
+        "IF(A1=0,B1,\"\")",
+        "IF(A1>5,\"big\")",
+        "IF(A1>10,\"high\",IF(A1>5,\"mid\",\"low\"))",
+        "CONCATENATE(A1,\" - \",B1)",
+        "FALSE()+1",
+        "TRUE()+1",
+    ] {
+        let expr = canonical_expr(body);
+        let printed = print_of(&expr);
+        assert_eq!(
+            parse_of(&printed).unwrap(),
+            expr,
+            "round trip of {body} via {printed}"
+        );
+    }
+}
+
+#[test]
+fn if_and_concatenate_print_with_openformula_separators() {
+    assert_eq!(
+        print_of(&canonical_expr("IF(A1=0,B1,\"\")")),
+        "IF([.A1]=0;[.B1];\"\")"
+    );
+    assert_eq!(
+        print_of(&canonical_expr("CONCATENATE(A1,\" - \",B1)")),
+        "CONCATENATE([.A1];\" - \";[.B1])"
+    );
+}

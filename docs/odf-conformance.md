@@ -96,6 +96,7 @@ Because `proto123-model` uses sparse storage:
 - **Same-sheet range reference:** `[.A1:.C10]`.
 - **Cross-sheet reference:** `[Sheet2.B4]` or `['Budget 2026'.B4]` (single-quoted when the sheet name contains spaces or special characters, with internal `'` doubled as `''`).
 - **String literals** inside OpenFormula use double quotes (`"text"`), with embedded `"` escaped as `""`.
+- **Logical constants.** OpenFormula has no logical literal, and a bare name is a named expression, so `TRUE` and `FALSE` are written as `of:=TRUE()` and `of:=FALSE()`. Both forms (`TRUE()` and bare `TRUE`) are read as the constants.
 - **Protected formulas (FR-054).** An `of:` formula that uses syntax outside the language (the union `~` and intersection operators, inline arrays, named expressions, external references) is kept as its original text, is saved back unchanged, and shows `#NAME?` until the syntax is supported. Formulas in another namespace, and `of:` text that is not valid OpenFormula, load as their cached value and are counted in the load warning.
 
 ### 5.4 Comparison Order for Mixed Types
@@ -116,8 +117,13 @@ Error values follow OASIS OpenFormula conventions and MUST propagate cleanly wit
 | `#ERR` | General parser or syntax error |
 
 ### 5.3 Function Coverage Tiers
-- **Tier 1 (Phase 1 MVP):** Arithmetic (`+`, `-`, `*`, `/`, `^`, unary `-`, `%`), comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`), concatenation (`&`), `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `IF`, `AND`, `OR`, `NOT`, `ABS`, `ROUND`, `INT`, `SQRT`, `MOD`.
-- **Tier 2 (Phase 3–4 Core Office Parity):** `SUMIF`, `COUNTIF`, `IFERROR`, `ISBLANK`, `ISNUMBER`, `ISTEXT`, `VLOOKUP`, `HLOOKUP`, `INDEX`, `MATCH`, `LEFT`, `RIGHT`, `MID`, `LEN`, `TRIM`, `UPPER`, `LOWER`, `CONCATENATE`, `DATE`, `YEAR`, `MONTH`, `DAY`, `TODAY`, `NOW`, `NPV`, `PMT`, `FV`, `PV`.
+- **Tier 1 (Phase 1 MVP):** Arithmetic (`+`, `-`, `*`, `/`, `^`, unary `-`, `%`), comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`), concatenation (`&`), `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `IF`, `AND`, `OR`, `NOT`, `ABS`, `ROUND`, `INT`, `SQRT`, `MOD`. Implemented so far: the operators, `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, and `IF`.
+- **Tier 2 (Phase 3–4 Core Office Parity):** `SUMIF`, `COUNTIF`, `IFERROR`, `ISBLANK`, `ISNUMBER`, `ISTEXT`, `VLOOKUP`, `HLOOKUP`, `INDEX`, `MATCH`, `LEFT`, `RIGHT`, `MID`, `LEN`, `TRIM`, `UPPER`, `LOWER`, `CONCATENATE`, `DATE`, `YEAR`, `MONTH`, `DAY`, `TODAY`, `NOW`, `NPV`, `PMT`, `FV`, `PV`. Implemented so far: `CONCATENATE`, which is the same as chaining `&`.
+- **`IF` differences from OpenFormula.** Only the taken branch is evaluated. These cases differ from OpenFormula and are reported as stated:
+  - `IF(condition)` with one argument is `#VALUE!`. OpenFormula returns `TRUE()` for a true condition.
+  - Empty parameters such as `IF(A1;;2)` are not read. In typed entry this is a syntax error. In an `.ods` file the formula is kept as protected text and shows `#NAME?`.
+  - Text as a condition is `#VALUE!`. OpenFormula leaves text-to-logical conversion implementation-defined.
+  - A circular reference is found through every referenced cell, including a branch that is not taken, so `IF(TRUE();1;C1)` in `C1` is `#CIRC!`.
 - **Unsupported Functions:** If an imported `.ods` contains a valid OpenFormula function not yet implemented in `proto123-formula`, the original formula AST/text MUST be preserved for round-trip while evaluating to an explicit `#NAME?` diagnostic (or preserving the cached value only in read-only inspect mode with an explicit warning—never silently claiming evaluation succeeded).
 
 ---

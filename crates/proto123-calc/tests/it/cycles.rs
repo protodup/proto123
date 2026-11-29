@@ -90,3 +90,27 @@ fn whole_grid_sum_reads_only_the_populated_cells() {
     calc.apply(&batch);
     assert_eq!(calc.value(FIRST_SHEET, at("C1048576")), Value::Number(55.0));
 }
+
+#[test]
+fn if_self_reference_in_the_branch_not_taken_is_circ() {
+    let mut calc = CalcBook::new();
+    calc.apply(&[(FIRST_SHEET, at("C1"), formula("IF(TRUE();1;C1)"))]);
+    assert_eq!(
+        calc.value(FIRST_SHEET, at("C1")),
+        Value::Error(ErrorKind::Circ)
+    );
+}
+
+#[test]
+fn if_reference_into_a_two_cell_cycle_in_the_branch_not_taken_is_circ() {
+    let mut calc = CalcBook::new();
+    calc.apply(&[
+        (FIRST_SHEET, at("D1"), formula("E1+1")),
+        (FIRST_SHEET, at("E1"), formula("D1+1")),
+        (FIRST_SHEET, at("C1"), formula("IF(TRUE();1;D1)")),
+    ]);
+    assert_eq!(
+        calc.value(FIRST_SHEET, at("C1")),
+        Value::Error(ErrorKind::Circ)
+    );
+}

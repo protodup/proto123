@@ -46,7 +46,14 @@ fn print_expr(expr: &Expr, style: Style) -> String {
     match expr {
         Expr::Number(n) => format_full(*n),
         Expr::Text(s) => format!("\"{}\"", s.replace('"', "\"\"")),
-        Expr::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_owned(),
+        // OpenFormula has no logical literal: a bare name is a named expression, so the
+        // constants are written as empty calls (spec 003, research R6).
+        Expr::Bool(b) => match (style, b) {
+            (Style::OpenFormula, true) => "TRUE()".to_owned(),
+            (Style::OpenFormula, false) => "FALSE()".to_owned(),
+            (Style::Canonical, true) => "TRUE".to_owned(),
+            (Style::Canonical, false) => "FALSE".to_owned(),
+        },
         Expr::ErrorLit(kind) => kind.token().to_owned(),
         Expr::Ref { sheet, at } => match style {
             Style::Canonical => format!("{}{at}", canonical_span(sheet.as_ref())),

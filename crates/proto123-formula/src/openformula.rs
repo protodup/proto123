@@ -114,14 +114,9 @@ fn translate(body: &str) -> Result<String, OfError> {
                     word.eq_ignore_ascii_case("TRUE") || word.eq_ignore_ascii_case("FALSE");
                 let j = skip_while(&chars, i, char::is_whitespace);
                 if chars.get(j) == Some(&'(') {
-                    // `TRUE()` and `FALSE()` read as the constants (contract §4).
-                    let k = skip_while(&chars, j + 1, char::is_whitespace);
-                    if is_bool && chars.get(k) == Some(&')') {
-                        out.push_str(&word.to_ascii_uppercase());
-                        i = k + 1;
-                    } else {
-                        out.push_str(&word);
-                    }
+                    // A call. `TRUE()` and `FALSE()` are read as the constants by the
+                    // canonical parser (contract §4, spec 003 research R5).
+                    out.push_str(&word);
                 } else if is_bool {
                     out.push_str(&word.to_ascii_uppercase());
                 } else {

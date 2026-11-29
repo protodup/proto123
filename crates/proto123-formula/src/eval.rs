@@ -108,6 +108,19 @@ fn scalar(v: Value) -> Result<f64, ErrorKind> {
     }
 }
 
+/// The logical value of an `IF` condition (data-model.md "Condition → logical"). Text is
+/// refused, so `"TRUE"` and `""` are not silently read as logical values.
+fn condition(v: Value) -> Result<bool, ErrorKind> {
+    match v {
+        Value::Empty => Ok(false),
+        Value::Number(n) => Ok(n != 0.0),
+        Value::Typed(t) => Ok(t.value() != 0.0),
+        Value::Bool(b) => Ok(b),
+        Value::Text(_) => Err(ErrorKind::Value),
+        Value::Error(e) => Err(e),
+    }
+}
+
 fn binary(op: BinOp, a: Value, b: Value) -> Value {
     // Errors propagate: the leftmost error operand wins for every operator (FR-053).
     if let Value::Error(e) = a {
@@ -301,7 +314,42 @@ fn aggregate_range(
     }
 }
 
+/// `IF(condition; then; otherwise)`. Only the chosen branch is evaluated, so an error or an
+/// unknown function in the other branch has no effect (FR-006, FR-010).
+fn if_call(args: &[Expr], host: SheetId, src: &dyn CellSource) -> Value {
+    let (condition_arg, then_arg, otherwise_arg) = match args {
+        [c, t] => (c, t, None),
+        [c, t, f] => (c, t, Some(f)),
+        _ => return Value::Error(ErrorKind::Value),
+    };
+    let taken = match condition(eval(condition_arg, host, src)) {
+        Ok(true) => Some(then_arg),
+        Ok(false) => otherwise_arg,
+        Err(e) => return Value::Error(e),
+    };
+    match taken {
+        Some(branch) => eval(branch, host, src),
+        None => Value::Bool(false),
+    }
+}
+
+/// `CONCATENATE(a1; …; an)` is the left fold of `&` over its arguments, so it gives the same
+/// text, first error, and length rule by construction (spec 003, research R3).
+fn concatenate(args: &[Expr], host: SheetId, src: &dyn CellSource) -> Value {
+    if args.is_empty() {
+        return Value::Error(ErrorKind::Value);
+    }
+    args.iter().fold(Value::Text(String::new()), |acc, arg| {
+        binary(BinOp::Concat, acc, eval(arg, host, src))
+    })
+}
+
 fn call(name: &str, args: &[Expr], host: SheetId, src: &dyn CellSource) -> Value {
+    match name {
+        "IF" => return if_call(args, host, src),
+        "CONCATENATE" => return concatenate(args, host, src),
+        _ => {}
+    }
     let agg = match name {
         "SUM" => Agg::Sum,
         "AVERAGE" => Agg::Average,

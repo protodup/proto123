@@ -469,6 +469,13 @@ impl Parser {
         let mut args = Vec::new();
         if matches!(self.peek(), Some(Tok::RParen)) {
             self.bump();
+            // `TRUE()` and `FALSE()` are the logical constants (spec 003, research R5).
+            if word.eq_ignore_ascii_case("TRUE") {
+                return Ok(Expr::Bool(true));
+            }
+            if word.eq_ignore_ascii_case("FALSE") {
+                return Ok(Expr::Bool(false));
+            }
             return Ok(Expr::Call {
                 name: word.to_ascii_uppercase(),
                 args,

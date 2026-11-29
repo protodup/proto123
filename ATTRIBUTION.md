@@ -53,6 +53,8 @@ Every `.ods` and `.csv` file under `corpus/valid/` and `corpus/hostile/` MUST be
 | `corpus/valid/operators.ods.expect` | Expected recalculated values of `operators.ods` | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 | `corpus/valid/unsupported-content.ods` | One trigger for each left-out kind of ods-mapping §5, a protected formula, and a formula in another namespace with its cached value | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 | `corpus/valid/unsupported-content.ods.expect` | Expected result of `unsupported-content.ods`, including its load warning | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/conditional-text.ods` | IF (2 and 3 arguments, nested, text and empty results), CONCATENATE with text, number, logical, empty and unknown-function arguments, and the TRUE()/FALSE() constants, written from the OpenFormula specification | Original clean-room work by project contributors | MIT OR Apache-2.0 |
+| `corpus/valid/conditional-text.ods.expect` | Expected recalculated values of `conditional-text.ods` | Original clean-room work by project contributors | MIT OR Apache-2.0 |
 
 ### 3.2 Golden Test Outputs (`crates/proto123-ods/tests/it/golden/`)
 

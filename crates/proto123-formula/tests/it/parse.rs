@@ -238,3 +238,35 @@ fn sheet_forms_round_trip_through_canonical_text() {
         assert_eq!(first.expr, second.expr, "round trip of {body}");
     }
 }
+
+#[test]
+fn empty_logical_calls_parse_to_the_constants() {
+    for body in ["TRUE()", "true()", "FALSE( )", "@FALSE()", "false()"] {
+        let expr = parse(body).unwrap().expr;
+        assert!(
+            matches!(expr, proto123_formula::Expr::Bool(_)),
+            "{body} should parse to a Bool constant, got {expr:?}"
+        );
+        let bare = if body.to_ascii_uppercase().contains("TRUE") {
+            "TRUE"
+        } else {
+            "FALSE"
+        };
+        assert_eq!(
+            expr,
+            parse(bare).unwrap().expr,
+            "{body} equals the bare constant"
+        );
+    }
+    assert_eq!(canon("FALSE()"), "=FALSE");
+    assert_eq!(canon("TRUE()"), "=TRUE");
+}
+
+#[test]
+fn logical_names_with_arguments_stay_calls() {
+    let expr = parse("TRUE(1)").unwrap().expr;
+    assert!(
+        matches!(&expr, proto123_formula::Expr::Call { name, .. } if name == "TRUE"),
+        "TRUE(1) should stay a call, got {expr:?}"
+    );
+}

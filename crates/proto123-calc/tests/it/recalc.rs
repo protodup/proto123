@@ -125,3 +125,63 @@ fn erasing_an_input_propagates_as_zero() {
     calc.apply(&[(FIRST_SHEET, at("A1"), None)]);
     assert_eq!(calc.value(FIRST_SHEET, at("B1")), Value::Number(0.0));
 }
+
+// ---- IF recalculation (spec 003, US1) ----
+
+fn cell_num(n: f64) -> Option<CellContent> {
+    Some(CellContent::Number(n))
+}
+
+#[test]
+fn if_column_feeds_a_sum() {
+    let mut calc = CalcBook::new();
+    calc.apply(&[
+        (FIRST_SHEET, at("A1"), cell_num(0.0)),
+        (FIRST_SHEET, at("B1"), cell_num(7.0)),
+        (FIRST_SHEET, at("A2"), cell_num(3.0)),
+        (FIRST_SHEET, at("B2"), cell_num(9.0)),
+        (FIRST_SHEET, at("A3"), cell_num(0.0)),
+        (FIRST_SHEET, at("B3"), cell_num(4.0)),
+        (FIRST_SHEET, at("C1"), formula("IF(A1=0;B1;\"\")")),
+        (FIRST_SHEET, at("C2"), formula("IF(A2=0;B2;\"\")")),
+        (FIRST_SHEET, at("C3"), formula("IF(A3=0;B3;\"\")")),
+        (FIRST_SHEET, at("C4"), formula("SUM(C1:C3)")),
+    ]);
+    assert_eq!(calc.value(FIRST_SHEET, at("C1")), Value::Number(7.0));
+    assert_eq!(
+        calc.value(FIRST_SHEET, at("C2")),
+        Value::Text(String::new())
+    );
+    assert_eq!(calc.value(FIRST_SHEET, at("C3")), Value::Number(4.0));
+    assert_eq!(calc.value(FIRST_SHEET, at("C4")), Value::Number(11.0));
+}
+
+#[test]
+fn if_clamp_recalculates_when_its_input_changes() {
+    let mut calc = CalcBook::new();
+    calc.apply(&[
+        (FIRST_SHEET, at("A1"), cell_num(-5.0)),
+        (FIRST_SHEET, at("B1"), formula("IF(A1<0;0;A1)")),
+    ]);
+    assert_eq!(calc.value(FIRST_SHEET, at("B1")), Value::Number(0.0));
+    calc.apply(&[(FIRST_SHEET, at("A1"), cell_num(4.0))]);
+    assert_eq!(calc.value(FIRST_SHEET, at("B1")), Value::Number(4.0));
+}
+
+#[test]
+fn if_sees_a_branch_that_was_not_taken_when_it_becomes_the_taken_one() {
+    let mut calc = CalcBook::new();
+    calc.apply(&[
+        (FIRST_SHEET, at("A1"), cell_num(1.0)),
+        (FIRST_SHEET, at("B1"), cell_num(2.0)),
+        (FIRST_SHEET, at("C1"), cell_num(5.0)),
+        (FIRST_SHEET, at("D1"), formula("IF(A1;B1;C1)")),
+        (FIRST_SHEET, at("E1"), formula("SUM(D1)")),
+    ]);
+    assert_eq!(calc.value(FIRST_SHEET, at("D1")), Value::Number(2.0));
+    calc.apply(&[(FIRST_SHEET, at("C1"), cell_num(9.0))]);
+    assert_eq!(calc.value(FIRST_SHEET, at("D1")), Value::Number(2.0));
+    calc.apply(&[(FIRST_SHEET, at("A1"), cell_num(0.0))]);
+    assert_eq!(calc.value(FIRST_SHEET, at("D1")), Value::Number(9.0));
+    assert_eq!(calc.value(FIRST_SHEET, at("E1")), Value::Number(9.0));
+}

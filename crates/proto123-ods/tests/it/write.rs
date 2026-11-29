@@ -135,7 +135,12 @@ fn formula_cells_write_their_openformula_and_cached_result() {
     assert!(xml.contains(r##"office:value-type="string" office:string-value="xy""##));
 
     let xml = one_cell("A1", formula("TRUE"), Some(Value::Bool(true)));
+    assert!(xml.contains(r##"table:formula="of:=TRUE()""##));
     assert!(xml.contains(r##"office:value-type="boolean" office:boolean-value="true""##));
+
+    let xml = one_cell("A1", formula("FALSE"), Some(Value::Bool(false)));
+    assert!(xml.contains(r##"table:formula="of:=FALSE()""##));
+    assert!(xml.contains(r##"office:value-type="boolean" office:boolean-value="false""##));
 
     let xml = one_cell("A1", formula("A2/0"), Some(Value::Error(ErrorKind::Div0)));
     assert!(xml.contains(r##"office:string-value="#DIV/0!""##));
