@@ -14,6 +14,13 @@ A real household-budget workbook created by another office suite (13 sheets, 1,8
 
 `FALSE()` already evaluates as the logical constant false. Its 492 cells in that workbook compute correctly; the other suite only stores the cached result as the number `0`. This feature confirms and protects that behavior but does not need to build it.
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: If an `IF` formula refers (directly or through other cells) to a cell on a circular reference, does the `IF` cell show the circular-reference error even when that branch is not taken? → A: Yes. Both branches count as dependencies; any cycle through either branch gives `#CIRC!` even if that branch is not taken. FR-003 covers errors only, not circular results.
+- Q: When an `IF` condition is text that looks like a number (such as `"5"` or `"0"`), is it read as that number or does it give `#VALUE!`? → A: Any text condition gives `#VALUE!`, including numeric-looking text, `"TRUE"`, and `""`, the same as arithmetic.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Conditional formulas calculate (Priority: P1)
@@ -70,13 +77,13 @@ A user's workbook uses `FALSE()` and `TRUE()` as constants, alone or as `IF` res
 
 - **Branch errors not taken**: `=IF(TRUE();1;1/0)` shows 1. Only the chosen branch is calculated, so an error in the branch not taken does not appear.
 - **Error in the condition**: `=IF(1/0;1;2)` shows `#DIV/0!`.
-- **Non-logical conditions**: any nonzero number counts as true and zero as false. An empty cell counts as false. Text that is not a number gives `#VALUE!`.
+- **Non-logical conditions**: any nonzero number counts as true and zero as false. An empty cell counts as false. Any text condition gives `#VALUE!`, including text that looks like a number or a logical (`"5"`, `"0"`, `"TRUE"`) and empty text (`""`), the same as text in arithmetic.
 - **Wrong argument count**: `IF` with fewer than 2 or more than 3 arguments, and `CONCATENATE` with no arguments, are rejected with an explicit error and never show a fake result.
 - **Nested IF**: `=IF(A1>10;"high";IF(A1>5;"mid";"low"))` works at any nesting depth the formula language already accepts.
 - **Range arguments**: a range given where a single value is expected (for example `=IF(A1:A3;1;2)` or `=CONCATENATE(A1:A3)`) gives `#VALUE!`, never a silent guess.
 - **Length limit**: `CONCATENATE` whose result exceeds the text limit (32,767 characters) gives `#VALUE!`, the same as `&`.
 - **Case and spelling**: function names are matched without regard to case (`if`, `If`, `IF`), as for the existing functions.
-- **Circular references**: an `IF` that refers to its own cell through either branch is reported as a circular reference, as for other formulas, even if that branch is not taken.
+- **Circular references**: an `IF` that reaches a circular reference through either branch, whether its own cell or any cell on a cycle, shows `#CIRC!`, as for other formulas, even if that branch is not taken. For example, `=IF(TRUE();1;C1)` in C1 shows `#CIRC!`, and so does `=IF(TRUE();1;D1)` when D1 is on a cycle.
 
 ## Requirements *(mandatory)*
 
@@ -84,8 +91,8 @@ A user's workbook uses `FALSE()` and `TRUE()` as constants, alone or as `IF` res
 
 - **FR-001**: The formula language MUST evaluate `IF(condition; value_if_true; value_if_false)` and return the value of the chosen branch with its type kept: number, text, logical, empty, or error.
 - **FR-002**: `IF(condition; value_if_true)` with two arguments MUST return the logical value FALSE when the condition is false.
-- **FR-003**: `IF` MUST calculate only the branch it chooses. An error or circular result in the other branch MUST NOT affect the cell's value.
-- **FR-004**: The `IF` condition MUST count a nonzero number or TRUE as true, and zero, FALSE, or an empty cell as false. An error MUST be passed on unchanged, and text that is not a number MUST give `#VALUE!`.
+- **FR-003**: `IF` MUST calculate only the branch it chooses. An error value in the other branch MUST NOT affect the cell's value. Circular references are the exception: they are found from the references in both branches before calculation (see FR-008), so a cycle through either branch gives `#CIRC!`.
+- **FR-004**: The `IF` condition MUST count a nonzero number or TRUE as true, and zero, FALSE, or an empty cell as false. An error MUST be passed on unchanged, and any text value, including numeric-looking text and `""`, MUST give `#VALUE!`.
 - **FR-005**: The formula language MUST evaluate `CONCATENATE(text1; text2; …)` with one or more arguments, giving the same result as joining the same arguments with `&` from left to right. This covers number and logical formatting, empty cells, the first error found, and the text length limit.
 - **FR-006**: `IF` and `CONCATENATE` called with an argument count outside their accepted range, or with a range where one value is expected, MUST give an explicit error (`#VALUE!`) and MUST NOT present a partial result.
 - **FR-007**: `FALSE()` and `TRUE()` MUST keep evaluating to the logical constants, and the value of a two-argument `IF` with a false condition MUST compare equal to `FALSE()`.
