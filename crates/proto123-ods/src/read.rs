@@ -12,7 +12,7 @@ use proto123_model::{
     Alignment, CellContent, ColWidth, ColumnRun, Workbook, Worksheet, fold_name, left_label_prefix,
 };
 use proto123_package::{
-    Budget, Event, GuardedReader, LeftOut, LoadReport, Loaded, LimitKind, Package, PackageError,
+    Budget, Event, GuardedReader, LeftOut, LimitKind, LoadReport, Loaded, Package, PackageError,
     ReadLimits, Start,
 };
 use proto123_value::{CurrencyCode, NumKind, TypedNumber};
@@ -148,13 +148,16 @@ fn creation_date(xml: &[u8], limits: &ReadLimits) -> Result<Option<String>, OdsE
     let mut found = None;
     for event in GuardedReader::new(xml, limits) {
         match event? {
-            Event::Start(start) if start.namespace == NS_META && start.local_name == "creation-date" => {
+            Event::Start(start)
+                if start.namespace == NS_META && start.local_name == "creation-date" =>
+            {
                 reading = true;
             }
             Event::Text(part) if reading => text.push_str(&part),
-            Event::End { namespace, local_name }
-                if reading && namespace == NS_META && local_name == "creation-date" =>
-            {
+            Event::End {
+                namespace,
+                local_name,
+            } if reading && namespace == NS_META && local_name == "creation-date" => {
                 reading = false;
                 if parse_datetime(text.trim()).is_some() {
                     found = Some(text.trim().to_owned());
@@ -186,13 +189,15 @@ impl StyleTable {
         let mut current: Option<String> = None;
         for event in GuardedReader::new(xml, limits) {
             match event? {
-                Event::Start(start) if start.namespace == NS_STYLE && start.local_name == "style" => {
+                Event::Start(start)
+                    if start.namespace == NS_STYLE && start.local_name == "style" =>
+                {
                     if let Some(name) = attribute(&start, NS_STYLE, "name") {
                         let def = self.styles.entry(name.to_owned()).or_default();
                         def.facts.note_style(&start);
                         if def.parent.is_none() {
-                            def.parent = attribute(&start, NS_STYLE, "parent-style-name")
-                                .map(str::to_owned);
+                            def.parent =
+                                attribute(&start, NS_STYLE, "parent-style-name").map(str::to_owned);
                         }
                         current = Some(name.to_owned());
                     }
@@ -215,9 +220,10 @@ impl StyleTable {
                             attribute(&start, NS_STYLE, "column-width").map(str::to_owned);
                     }
                 }
-                Event::End { namespace, local_name }
-                    if namespace == NS_STYLE && local_name == "style" =>
-                {
+                Event::End {
+                    namespace,
+                    local_name,
+                } if namespace == NS_STYLE && local_name == "style" => {
                     current = None;
                 }
                 _ => {}
@@ -470,9 +476,11 @@ impl<'a> Builder<'a> {
     }
 
     fn begin_cell(&mut self, start: &Start) -> Result<(), OdsError> {
-        let attr = |name: &str| attribute(start, NS_TABLE, name)
-            .or_else(|| attribute(start, NS_OFFICE, name))
-            .map(str::to_owned);
+        let attr = |name: &str| {
+            attribute(start, NS_TABLE, name)
+                .or_else(|| attribute(start, NS_OFFICE, name))
+                .map(str::to_owned)
+        };
         let value_type = attribute(start, NS_OFFICE, "value-type");
         let style = attribute(start, NS_TABLE, "style-name");
         for kind in leftout::cell(value_type, style, self.styles) {
@@ -610,7 +618,10 @@ impl<'a> Builder<'a> {
                     text,
                 }))
             }
-            Some("float") => Ok(Some(CellContent::Number(number(&cell.value, "office:value")?))),
+            Some("float") => Ok(Some(CellContent::Number(number(
+                &cell.value,
+                "office:value",
+            )?))),
             Some("percentage") => {
                 let value = number(&cell.value, "office:value")?;
                 typed(NumKind::Percent, value).map(Some)
@@ -630,12 +641,19 @@ impl<'a> Builder<'a> {
                 typed(NumKind::Currency(code), value).map(Some)
             }
             Some("date") => {
-                let text = cell.date.as_deref().ok_or_else(|| bad_value("office:date-value"))?;
-                let (kind, serial) = date_serial(text).ok_or_else(|| bad_value("office:date-value"))?;
+                let text = cell
+                    .date
+                    .as_deref()
+                    .ok_or_else(|| bad_value("office:date-value"))?;
+                let (kind, serial) =
+                    date_serial(text).ok_or_else(|| bad_value("office:date-value"))?;
                 typed(kind, serial).map(Some)
             }
             Some("time") => {
-                let text = cell.time.as_deref().ok_or_else(|| bad_value("office:time-value"))?;
+                let text = cell
+                    .time
+                    .as_deref()
+                    .ok_or_else(|| bad_value("office:time-value"))?;
                 let days = clock_days(text).ok_or_else(|| bad_value("office:time-value"))?;
                 typed(NumKind::Time, days).map(Some)
             }
@@ -661,7 +679,11 @@ impl<'a> Builder<'a> {
                     Alignment::Center => Some('^'),
                     Alignment::Left => left_label_prefix(&text),
                 };
-                Ok(Some(CellContent::Label { text, align, prefix }))
+                Ok(Some(CellContent::Label {
+                    text,
+                    align,
+                    prefix,
+                }))
             }
             Some(_) => Err(bad_value("office:value-type")),
         }
@@ -682,9 +704,9 @@ impl<'a> Builder<'a> {
 /// The content at an offset inside a repeated block: formulas move with it (ods-mapping §3 rule 5).
 fn shifted(content: &CellContent, across: u32, down: u32) -> CellContent {
     match content {
-        CellContent::Formula(formula) if across != 0 || down != 0 => CellContent::Formula(
-            formula.shifted(i64::from(across), i64::from(down)),
-        ),
+        CellContent::Formula(formula) if across != 0 || down != 0 => {
+            CellContent::Formula(formula.shifted(i64::from(across), i64::from(down)))
+        }
         other => other.clone(),
     }
 }

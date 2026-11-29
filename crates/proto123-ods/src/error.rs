@@ -7,7 +7,9 @@ use proto123_package::PackageError;
 pub enum OdsError {
     Package(PackageError),
     /// A valid ODF package of another type, such as text or presentation.
-    NotSpreadsheet { media_type: String },
+    NotSpreadsheet {
+        media_type: String,
+    },
     MimetypeNotFirst,
     MimetypeCompressed,
     MimetypeExtraField,
@@ -17,7 +19,10 @@ pub enum OdsError {
     ManifestMismatch(String),
     DuplicateSheetName(String),
     /// A value that cannot be read as its declared type; `part` names the XML part.
-    BadValue { part: &'static str, detail: String },
+    BadValue {
+        part: &'static str,
+        detail: String,
+    },
     /// A populated cell outside the grid.
     Coordinate,
 }

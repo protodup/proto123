@@ -83,7 +83,8 @@ fn table(sheet: &Worksheet, styles: &mut Styles, out: &mut String) {
         let cells = grid.range((row, 0)..=(row, u32::MAX));
         let populated: BTreeMap<u32, &Cell> = cells.map(|((_, col), cell)| (*col, *cell)).collect();
         if populated.is_empty() {
-            let run_end = next_populated_row(&grid, row).map_or(last_row + 1, |r| r.min(last_row + 1));
+            let run_end =
+                next_populated_row(&grid, row).map_or(last_row + 1, |r| r.min(last_row + 1));
             let count = run_end - row;
             out.push_str(&repeated_row(count));
             row = run_end;
@@ -235,7 +236,9 @@ fn cell_xml(cell: &Cell, styles: &mut Styles, out: &mut String) {
             paragraph("#NAME?"),
         ),
     };
-    out.push_str(&format!("<table:table-cell {attrs}>{paragraphs}</table:table-cell>"));
+    out.push_str(&format!(
+        "<table:table-cell {attrs}>{paragraphs}</table:table-cell>"
+    ));
 }
 
 /// Attributes for a cached formula result.
@@ -268,7 +271,10 @@ fn display_of(value: &Value) -> String {
 }
 
 fn float_attrs(n: f64) -> String {
-    format!(r#"office:value-type="float" office:value="{}""#, number_text(n))
+    format!(
+        r#"office:value-type="float" office:value="{}""#,
+        number_text(n)
+    )
 }
 
 fn bool_attrs(b: bool) -> String {
