@@ -48,7 +48,12 @@ pub fn read_ods(bytes: &[u8], limits: &ReadLimits) -> Result<Loaded, OdsError> {
         Err(error) => return Err(error.into()),
     };
     for path in manifest_paths(&manifest, limits)? {
-        if path != "/" && !package.names().any(|name| name == path) {
+        // The root "/" and directory entries (trailing "/", e.g. `Configurations2/`) name
+        // containers, not parts; ODF 1.2 §3.3 does not require a ZIP entry for them.
+        if path == "/" || path.ends_with('/') {
+            continue;
+        }
+        if !package.names().any(|name| name == path) {
             return Err(OdsError::ManifestMismatch(path));
         }
     }

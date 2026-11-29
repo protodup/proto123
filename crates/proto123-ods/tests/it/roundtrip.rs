@@ -276,6 +276,14 @@ fn a_manifest_entry_for_a_missing_part_is_rejected() {
 }
 
 #[test]
+fn a_manifest_directory_entry_without_a_zip_entry_is_accepted() {
+    // LibreOffice lists `Configurations2/` as a directory; the ZIP holds only its children.
+    let entry = r##"<manifest:file-entry manifest:full-path="Configurations2/" manifest:media-type="application/vnd.sun.xml.ui.configuration"/>"##;
+    let bytes = ods_with(&manifest(entry), &table("Sheet1", ""));
+    assert!(read(&bytes).is_ok());
+}
+
+#[test]
 fn sheet_names_that_differ_only_in_case_are_rejected() {
     let body = format!("{}{}", table("Income", ""), table("income", ""));
     assert!(matches!(
