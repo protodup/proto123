@@ -24,13 +24,13 @@ Planning found two gaps in the existing `TRUE()`/`FALSE()` support, and both are
 
 **Target Platform**: `wasm32-unknown-unknown` (browser) and native Linux/macOS/Windows. The change is entirely in L1, so both targets get it unchanged.
 
-**Project Type**: Library change in the shared core (L1 formula language). No UI or command changes.
+**Project Type**: Library change in the shared core (L1 formula language). No UI or command changes. Headless use (FR-011) is covered by the crate and engine test binaries; `proto123-cli` does not exist yet.
 
-**Performance Goals**: SC-005. Loading and recalculating the reference workbook (1,850 formulas) stays within 2× of today's ~50 ms release load. `IF` does less work than an aggregate, and `CONCATENATE` costs the same as a chain of `&`, so no measurable change is expected.
+**Performance Goals**: SC-005. Loading and recalculating the reference workbook (1,850 formulas) stays within 2× of today's ~50 ms release load, measured by the same out-of-repository release-mode timing helper before and after (quickstart.md §4: `proto123_engine::files::decode` + `proto123_calc::CalcBook::from_workbook`, median of 10 runs). `IF` does less work than an aggregate, and `CONCATENATE` costs the same as a chain of `&`, so no measurable change is expected.
 
 **Constraints**: No panics on any input (AGENTS.md rule 13). Recursion stays bounded by the parser's nesting cap (`MAX_DEPTH` = 256). No new dependency. The wasm size change is measured by `cargo xtask wasm` and is expected to be under 1 KiB gzip.
 
-**Scale/Scope**: Two functions, one parser rule, and one printer rule, in about 4 source files. One corpus fixture. Docs updated: `docs/odf-conformance.md` §5.3 and the Bool row of the OpenFormula mapping.
+**Scale/Scope**: Two functions, one parser rule, and one printer rule, in about 4 source files. One corpus fixture. Docs updated: `docs/odf-conformance.md` §5.3 (functions and known differences) and §5.1 (logical constants written as `TRUE()`/`FALSE()`, read in both forms). The finished Spec 002 contract is not edited; this spec's contract §3 extends its OpenFormula mapping.
 
 No item needs clarification. Research R1–R8 records each decision.
 

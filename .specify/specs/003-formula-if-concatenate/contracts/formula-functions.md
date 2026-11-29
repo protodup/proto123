@@ -36,7 +36,10 @@ A branch value keeps its type. The existing top-level rule (a formula that yield
 | `=IF(1/0;1;2)` | — | `#DIV/0!` |
 | `=IF("5";1;2)`, `=IF("";1;2)`, `=IF("TRUE";1;2)` | — | `#VALUE!` |
 | `=IF(A1;1;2)` | A1 empty | 2 |
-| `=IF(A1:A3;1;2)` | — | `#VALUE!` |
+| `=IF(A1:A3;1;2)`, `=IF(TRUE();A1:A3;1)` | — | `#VALUE!` |
+| `=IF(TRUE();1;A1:A3)` | — | 1 (the range branch is not evaluated) |
+| `=IF(TRUE();NOSUCH();1)` | — | `#NAME?` |
+| `=IF(FALSE();NOSUCH();1)` | — | 1 |
 | `=IF(1)`, `=IF(1;2;3;4)` | — | `#VALUE!` |
 | `=IF(A1>10;"high";IF(A1>5;"mid";"low"))` | A1=7 | `mid` |
 | `=CONCATENATE(A1;" - ";B1)` | A1="Rent", B1=1200 | `Rent - 1200` |
